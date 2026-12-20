@@ -31,6 +31,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 public class AndroidTestWorker(
@@ -87,14 +88,14 @@ public class AndroidJobWakeSchedulerTest {
             assertEquals(TaskState.ENQUEUED, initialInfo?.state)
 
             val pendingJob =
-                withTimeout(5.seconds) {
+                withTimeout(timeout = 5.seconds) {
                     while (true) {
                         val found =
                             jobScheduler.allPendingJobs.firstOrNull {
                                 it.id == AndroidJobWakeScheduler.CHRONOS_JOB_ID
                             }
                         if (found != null) return@withTimeout found
-                        delay(50)
+                        delay(duration = 50.milliseconds)
                     }
                     @Suppress("UNREACHABLE_CODE")
                     error("Unreachable")
@@ -108,12 +109,12 @@ public class AndroidJobWakeSchedulerTest {
             chronos.cancelTaskById(request.id)
             chronos.observeTask(request.id).first { it?.state == TaskState.CANCELLED }
 
-            withTimeout(5.seconds) {
+            withTimeout(timeout = 5.seconds) {
                 while (
                     jobScheduler.getPendingJob(AndroidJobWakeScheduler.CHRONOS_JOB_ID) != null ||
                     jobScheduler.getPendingJob(AndroidJobWakeScheduler.CHRONOS_JOB_ID_ALT) != null
                 ) {
-                    delay(50)
+                    delay(duration = 50.milliseconds)
                 }
             }
 

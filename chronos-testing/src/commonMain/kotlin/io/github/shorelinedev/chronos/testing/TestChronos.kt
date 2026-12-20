@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeout
 import kotlin.jvm.JvmOverloads
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Fully in-memory, deterministic implementation of [Chronos] designed for unit and integration testing.
@@ -625,7 +626,7 @@ public class TestChronos @JvmOverloads constructor(
             try {
                 val timeoutMs = req.timeout?.inWholeMilliseconds
                 if (timeoutMs != null && timeoutMs > 0) {
-                    withTimeout(timeoutMs) { worker.doWork() }
+                    withTimeout(timeout = timeoutMs.milliseconds) { worker.doWork() }
                 } else {
                     worker.doWork()
                 }

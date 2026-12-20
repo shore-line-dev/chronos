@@ -22,6 +22,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 class ChronosRevampTest {
     private class SimpleWorker(
@@ -57,7 +58,7 @@ class ChronosRevampTest {
                 launch {
                     try {
                         started.complete(Unit)
-                        delay(60_000)
+                        delay(duration = 60.seconds)
                     } finally {
                         cancelled = true
                     }

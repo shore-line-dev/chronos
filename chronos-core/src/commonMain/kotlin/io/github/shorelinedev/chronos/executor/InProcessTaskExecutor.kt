@@ -108,7 +108,7 @@ internal class InProcessTaskExecutor(
             val timeout = entity.timeoutMs
             val result =
                 if (timeout != null && timeout > 0) {
-                    withTimeout(timeMillis = timeout) { worker.doWork() }
+                    withTimeout(timeout = timeout.milliseconds) { worker.doWork() }
                 } else {
                     worker.doWork()
                 }

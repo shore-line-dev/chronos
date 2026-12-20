@@ -74,8 +74,8 @@ internal actual class Daemon actual constructor(
     @SuppressLint("MissingPermission")
     private fun registerNetworkWake() {
         val ctx = appContext ?: return
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
-        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        val cm =
+            ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
         val callback =
             object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
@@ -92,7 +92,8 @@ internal actual class Daemon actual constructor(
         val ctx = appContext ?: return
         val callback = networkCallback ?: return
         networkCallback = null
-        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        val cm =
+            ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
         runCatching { cm.unregisterNetworkCallback(callback) }
     }
 
@@ -106,7 +107,10 @@ internal actual class Daemon actual constructor(
             }
         val receiver =
             object : BroadcastReceiver() {
-                override fun onReceive(context: Context?, intent: Intent?) {
+                override fun onReceive(
+                    context: Context?,
+                    intent: Intent?,
+                ) {
                     dueTimeLoop.triggerWake()
                 }
             }

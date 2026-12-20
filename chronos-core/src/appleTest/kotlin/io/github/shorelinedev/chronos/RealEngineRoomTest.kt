@@ -49,6 +49,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -88,9 +89,11 @@ private class FakeWakeScheduler(
 
     override suspend fun scheduleNextWake() {
         val candidates =
-            db.taskDao().getWakeCandidates(listOf(TaskState.ENQUEUED, TaskState.RETRYING))
+            db
+                .taskDao()
+                .getWakeCandidates(listOf(TaskState.ENQUEUED, TaskState.RETRYING))
                 .map { it.id to it.scheduledAt }
-        scheduledSnapshots.value = scheduledSnapshots.value + listOf(candidates)
+        scheduledSnapshots.value += listOf(candidates)
     }
 
     override fun cancelWake() {}
@@ -147,7 +150,7 @@ class RealEngineRoomTest {
                         coordinator.runPendingTasks()
                     }
 
-                withTimeout(5_000) { slowStarted.await() }
+                withTimeout(timeout = 5_000.milliseconds) { slowStarted.await() }
 
                 val fastReq = OneTimeTaskRequest.Builder(FastRoomWorker::class).build()
                 db.taskDao().insertTask(fastReq.toEntity(scheduledAt = 1_000L))
@@ -157,7 +160,7 @@ class RealEngineRoomTest {
                         coordinator.runPendingTasks()
                     }
 
-                withTimeout(2_000) { fastDone.await() }
+                withTimeout(timeout = 2_000.milliseconds) { fastDone.await() }
                 assertTrue(fastRanWhileSlowBlocked)
 
                 slowRelease.complete(Unit)
@@ -202,7 +205,7 @@ class RealEngineRoomTest {
                     TaskCoordinator(
                         db = db,
                         taskExecutor = InProcessTaskExecutor(db = db, registry = registry),
-                        constraintProvider = ConstraintVerifier { true },
+                        constraintProvider = { true },
                         clock = FakeClock(1_000L),
                         maxConcurrentTasks = 2,
                     )
@@ -232,9 +235,9 @@ class RealEngineRoomTest {
                         coordinator.runPendingTasks()
                     }
 
-                withTimeout(2_000) { slowStarted.await() }
-                withTimeout(2_000) { shortDone.await() }
-                withTimeout(2_000) { thirdDone.await() }
+                withTimeout(timeout = 2_000.milliseconds) { slowStarted.await() }
+                withTimeout(timeout = 2_000.milliseconds) { shortDone.await() }
+                withTimeout(timeout = 2_000.milliseconds) { thirdDone.await() }
 
                 assertFalse(slowRelease.isCompleted)
                 slowRelease.complete(Unit)
@@ -284,14 +287,18 @@ class RealEngineRoomTest {
                 db.taskDao().insertTask(blockedReq.toEntity(scheduledAt = nowMs - 10_000L))
 
                 loop.start(coroutineScope = loopScope)
-                delay(200)
+                delay(duration = 200.milliseconds)
 
                 val delayedReq = OneTimeTaskRequest.Builder(FastRoomWorker::class).build()
-                db.taskDao().insertTask(delayedReq.toEntity(scheduledAt = Clock.System.now().toEpochMilliseconds() + 250L))
+                db.taskDao().insertTask(
+                    delayedReq.toEntity(
+                        scheduledAt = Clock.System.now().toEpochMilliseconds() + 250L,
+                    ),
+                )
 
-                withTimeout(2_000) {
+                withTimeout(timeout = 2_000.milliseconds) {
                     while (db.taskDao().getTask(delayedReq.id)?.state != TaskState.SUCCEEDED) {
-                        delay(50)
+                        delay(duration = 50.milliseconds)
                     }
                 }
                 assertEquals(TaskState.ENQUEUED, db.taskDao().getTask(blockedReq.id)?.state)
@@ -326,7 +333,8 @@ class RealEngineRoomTest {
                         ),
                 )
 
-                val candidates = db.taskDao().getWakeCandidates(listOf(TaskState.ENQUEUED, TaskState.RETRYING))
+                val candidates =
+                    db.taskDao().getWakeCandidates(listOf(TaskState.ENQUEUED, TaskState.RETRYING))
                 assertEquals(listOf(parent.id), candidates.map { it.id })
             } finally {
                 db.close()
@@ -345,10 +353,17 @@ class RealEngineRoomTest {
                         .Builder(FastRoomWorker::class)
                         .setConstraints(
                             EnvironmentConstraints(
-                                allowedTimeWindow = TimeWindow(startHour = 2, endHour = 6, timeZone = "UTC"),
+                                allowedTimeWindow =
+                                    TimeWindow(
+                                        startHour = 2,
+                                        endHour = 6,
+                                        timeZone = "UTC",
+                                    ),
                             ),
                         ).build()
-                db.taskDao().insertTask(req.toEntity(scheduledAt = now.toEpochMilliseconds() - 5_000L))
+                db
+                    .taskDao()
+                    .insertTask(req.toEntity(scheduledAt = now.toEpochMilliseconds() - 5_000L))
 
                 val candidate = db.taskDao().getWakeCandidates(listOf(TaskState.ENQUEUED)).single()
                 assertEquals(expectedOpen, candidate.effectiveWakeAtMs(now))
@@ -391,9 +406,20 @@ class RealEngineRoomTest {
                     registry = registry,
                     coroutineScope = engineScope,
                     coordinator = coordinator,
-                    daemon = Daemon(coroutineScope = engineScope, coordinator = coordinator, db = db, scheduler = wakeScheduler),
+                    daemon =
+                        Daemon(
+                            coroutineScope = engineScope,
+                            coordinator = coordinator,
+                            db = db,
+                            scheduler = wakeScheduler,
+                        ),
                     enqueuer = enqueuer,
-                    canceller = ChronosTaskCanceller(db = db, coroutineScope = engineScope, coordinator = coordinator),
+                    canceller =
+                        ChronosTaskCanceller(
+                            db = db,
+                            coroutineScope = engineScope,
+                            coordinator = coordinator,
+                        ),
                     taskStore = RoomTaskStore(dao = db.taskDao()),
                     onClose = { db.close() },
                     wakeScheduler = wakeScheduler,
@@ -401,7 +427,7 @@ class RealEngineRoomTest {
             try {
                 val req = OneTimeTaskRequest.Builder(FastRoomWorker::class).build()
                 engine.enqueueTask("immediate", ExistingTaskPolicy.REPLACE, req)
-                val info = withTimeout(5_000) { engine.awaitTask(req.id) }
+                val info = withTimeout(timeout = 5_000.milliseconds) { engine.awaitTask(req.id) }
                 assertEquals(TaskState.SUCCEEDED, info?.state)
             } finally {
                 engine.closeAndAwait()
@@ -418,7 +444,9 @@ class RealEngineRoomTest {
                     PeriodicTaskRequest
                         .Builder(FastRoomWorker::class, repeatInterval = 15.minutes)
                         .build()
-                dao.insertTask(periodic.toEntity(scheduledAt = 1_000L).copy(state = TaskState.RUNNING))
+                dao.insertTask(
+                    periodic.toEntity(scheduledAt = 1_000L).copy(state = TaskState.RUNNING),
+                )
                 dao.cancelTaskIfActive(id = periodic.id, finishedAt = 2_000L)
 
                 dao.rescheduleTask(
@@ -431,7 +459,9 @@ class RealEngineRoomTest {
                 assertEquals(TaskState.CANCELLED, dao.getTask(periodic.id)?.state)
 
                 val oneTime = OneTimeTaskRequest.Builder(FastRoomWorker::class).build()
-                dao.insertTask(oneTime.toEntity(scheduledAt = 1_000L).copy(state = TaskState.RUNNING))
+                dao.insertTask(
+                    oneTime.toEntity(scheduledAt = 1_000L).copy(state = TaskState.RUNNING),
+                )
                 dao.cancelTaskIfActive(id = oneTime.id, finishedAt = 2_000L)
 
                 dao.updateTaskStateAndOutput(
@@ -472,7 +502,9 @@ class RealEngineRoomTest {
                 coordinator.performStartupRecovery()
 
                 val unrelatedRunning = OneTimeTaskRequest.Builder(BlockingGateWorker::class).build()
-                db.taskDao().insertTask(unrelatedRunning.toEntity(scheduledAt = 1_000L).copy(state = TaskState.RUNNING))
+                db.taskDao().insertTask(
+                    unrelatedRunning.toEntity(scheduledAt = 1_000L).copy(state = TaskState.RUNNING),
+                )
 
                 val wakeTask = OneTimeTaskRequest.Builder(BlockingGateWorker::class).build()
                 db.taskDao().insertTask(wakeTask.toEntity(scheduledAt = 1_000L))
@@ -484,7 +516,7 @@ class RealEngineRoomTest {
                         onWake = { coordinator.runPendingTasks() },
                     )
                 val wakeJob = scope.launch { coordinator.runPendingTasks() }
-                withTimeout(2_000) { wakeStarted.await() }
+                withTimeout(timeout = 2_000.milliseconds) { wakeStarted.await() }
                 wakeJob.cancel()
                 wakeJob.join()
                 wakeScheduler.cancelWake()
@@ -529,7 +561,7 @@ class RealEngineRoomTest {
 
                 coordinator.dispatchPendingTasks()
 
-                withTimeout(2_000) {
+                withTimeout(timeout = 2_000.milliseconds) {
                     fakeWake.scheduledSnapshots.first { snapshots ->
                         snapshots.any { entries ->
                             entries.any { (id, scheduledAt) -> id == periodic.id && scheduledAt > 1_000L }
@@ -542,13 +574,16 @@ class RealEngineRoomTest {
                 val retrying =
                     OneTimeTaskRequest
                         .Builder(RetryingRoomWorker::class)
-                        .setBackoffCriteria(BackoffPolicy.LINEAR, initialDelay = 10.seconds, maxRetries = 2)
-                        .build()
+                        .setBackoffCriteria(
+                            BackoffPolicy.LINEAR,
+                            initialDelay = 10.seconds,
+                            maxRetries = 2,
+                        ).build()
                 db.taskDao().insertTask(retrying.toEntity(scheduledAt = 1_000L))
 
                 coordinator.dispatchPendingTasks()
 
-                withTimeout(2_000) {
+                withTimeout(timeout = 2_000.milliseconds) {
                     fakeWake.scheduledSnapshots.first { snapshots ->
                         snapshots.any { entries ->
                             entries.any { (id, scheduledAt) -> id == retrying.id && scheduledAt > 1_000L }
@@ -594,7 +629,7 @@ class RealEngineRoomTest {
                 val slowReq = OneTimeTaskRequest.Builder(BlockingGateWorker::class).build()
                 db.taskDao().insertTask(slowReq.toEntity(scheduledAt = 1_000L))
                 coordinator.dispatchPendingTasks()
-                withTimeout(2_000) { slowStarted.await() }
+                withTimeout(timeout = 2_000.milliseconds) { slowStarted.await() }
 
                 val fastReq = OneTimeTaskRequest.Builder(FastRoomWorker::class).build()
                 db.taskDao().insertTask(fastReq.toEntity(scheduledAt = 1_000L))
@@ -604,12 +639,12 @@ class RealEngineRoomTest {
                         coordinator.runPendingTasks()
                     }
 
-                withTimeout(2_000) { fastDone.await() }
-                delay(50)
+                withTimeout(timeout = 2_000.milliseconds) { fastDone.await() }
+                delay(duration = 50.milliseconds)
                 assertFalse(passJob.isCompleted)
 
                 slowRelease.complete(Unit)
-                assertEquals(1, withTimeout(2_000) { passJob.await() })
+                assertEquals(1, withTimeout(timeout = 2_000.milliseconds) { passJob.await() })
                 assertEquals(TaskState.SUCCEEDED, db.taskDao().getTask(slowReq.id)?.state)
                 assertEquals(TaskState.SUCCEEDED, db.taskDao().getTask(fastReq.id)?.state)
             } finally {
@@ -637,7 +672,11 @@ class RealEngineRoomTest {
                     private var blockedOnce = false
 
                     override suspend fun scheduleNextWake() {
-                        if (!blockedOnce && db.taskDao().getTask(req.id)?.state == TaskState.SUCCEEDED) {
+                        if (!blockedOnce && db
+                                .taskDao()
+                                .getTask(req.id)
+                                ?.state == TaskState.SUCCEEDED
+                        ) {
                             blockedOnce = true
                             wakeEntered.complete(Unit)
                             wakeRelease.await()
@@ -661,9 +700,9 @@ class RealEngineRoomTest {
                     scope.launch {
                         coordinator.runPendingTasks()
                     }
-                withTimeout(2_000) { wakeEntered.await() }
+                withTimeout(timeout = 2_000.milliseconds) { wakeEntered.await() }
                 job.cancel()
-                withTimeout(2_000) { job.join() }
+                withTimeout(timeout = 2_000.milliseconds) { job.join() }
 
                 assertEquals(TaskState.SUCCEEDED, db.taskDao().getTask(req.id)?.state)
             } finally {

@@ -118,7 +118,7 @@ internal class ChronosEngine(
         daemon.stop()
         val job = coroutineScope.coroutineContext[Job]
         job?.cancel()
-        withTimeoutOrNull(5.seconds) {
+        withTimeoutOrNull(timeout = 5.seconds) {
             job?.children?.toList()?.joinAll()
         }
         onClose()
