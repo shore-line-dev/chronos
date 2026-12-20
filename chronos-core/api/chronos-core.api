@@ -1,0 +1,561 @@
+public abstract interface class io/github/shorelinedev/chronos/Chronos : java/lang/AutoCloseable {
+	public static final field Companion Lio/github/shorelinedev/chronos/Chronos$Companion;
+	public abstract fun cancelAllTasks ()V
+	public abstract fun cancelTaskById (Ljava/lang/String;)V
+	public abstract fun cancelTaskByName (Ljava/lang/String;)V
+	public abstract fun cancelTaskByTag (Ljava/lang/String;)V
+	public abstract fun enqueue (Lio/github/shorelinedev/chronos/task/TaskGraph;)V
+	public abstract fun enqueue (Ljava/lang/String;Lio/github/shorelinedev/chronos/task/policy/ExistingTaskPolicy;Lio/github/shorelinedev/chronos/task/TaskGraph;)V
+	public abstract fun enqueuePeriodicTask (Ljava/lang/String;Lio/github/shorelinedev/chronos/task/policy/ExistingTaskPolicy;Lio/github/shorelinedev/chronos/task/request/PeriodicTaskRequest;)V
+	public abstract fun enqueueTask (Ljava/lang/String;Lio/github/shorelinedev/chronos/task/policy/ExistingTaskPolicy;Lio/github/shorelinedev/chronos/task/request/OneTimeTaskRequest;)V
+	public abstract fun getRegistry ()Lio/github/shorelinedev/chronos/worker/WorkerRegistry;
+	public abstract fun getTask (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getTasksByName (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getTasksByTag (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun observeTask (Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
+	public abstract fun observeTasksByName (Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
+	public abstract fun observeTasksByTag (Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
+	public abstract fun pruneFinishedTasks (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun runPendingTasksNow (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class io/github/shorelinedev/chronos/Chronos$Companion {
+}
+
+public final class io/github/shorelinedev/chronos/ChronosConfig {
+	public fun <init> ()V
+	public synthetic fun <init> (ILkotlinx/coroutines/CoroutineDispatcher;Lkotlin/time/Duration;Lio/github/shorelinedev/chronos/worker/WorkerRegistry;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (ILkotlinx/coroutines/CoroutineDispatcher;Lkotlin/time/Duration;Lio/github/shorelinedev/chronos/worker/WorkerRegistry;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getAutoPruneFinishedAfter-FghU774 ()Lkotlin/time/Duration;
+	public final fun getExecutorDispatcher ()Lkotlinx/coroutines/CoroutineDispatcher;
+	public final fun getMaxConcurrentTasks ()I
+	public final fun getWorkerRegistry ()Lio/github/shorelinedev/chronos/worker/WorkerRegistry;
+}
+
+public abstract interface class io/github/shorelinedev/chronos/ChronosConfigProvider {
+	public fun getChronosConfig ()Lio/github/shorelinedev/chronos/ChronosConfig;
+}
+
+public final class io/github/shorelinedev/chronos/ChronosConfigProvider$DefaultImpls {
+	public static fun getChronosConfig (Lio/github/shorelinedev/chronos/ChronosConfigProvider;)Lio/github/shorelinedev/chronos/ChronosConfig;
+}
+
+public final class io/github/shorelinedev/chronos/ChronosForegroundService : android/app/Service {
+	public fun <init> ()V
+	public fun onBind (Landroid/content/Intent;)Landroid/os/IBinder;
+	public fun onCreate ()V
+	public fun onDestroy ()V
+	public fun onStartCommand (Landroid/content/Intent;II)I
+}
+
+public final class io/github/shorelinedev/chronos/ChronosJobService : android/app/job/JobService {
+	public fun <init> ()V
+	public fun onDestroy ()V
+	public fun onStartJob (Landroid/app/job/JobParameters;)Z
+	public fun onStopJob (Landroid/app/job/JobParameters;)Z
+}
+
+public final class io/github/shorelinedev/chronos/ChronosKt {
+	public static final fun awaitTask (Lio/github/shorelinedev/chronos/Chronos;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun getInstance (Lio/github/shorelinedev/chronos/Chronos$Companion;)Lio/github/shorelinedev/chronos/Chronos;
+	public static final fun graph (Lio/github/shorelinedev/chronos/Chronos;Lio/github/shorelinedev/chronos/task/request/TaskRequest;)Lio/github/shorelinedev/chronos/task/TaskGraph;
+	public static final fun graph (Lio/github/shorelinedev/chronos/Chronos;Ljava/util/List;)Lio/github/shorelinedev/chronos/task/TaskGraph;
+	public static final fun setForTesting (Lio/github/shorelinedev/chronos/Chronos$Companion;Lio/github/shorelinedev/chronos/Chronos;)V
+	public static final fun shutdown (Lio/github/shorelinedev/chronos/Chronos$Companion;)V
+}
+
+public final class io/github/shorelinedev/chronos/Chronos_androidKt {
+	public static final fun initialize (Lio/github/shorelinedev/chronos/Chronos$Companion;Lio/github/shorelinedev/chronos/PlatformSupport;)Lio/github/shorelinedev/chronos/Chronos;
+	public static final fun initialize (Lio/github/shorelinedev/chronos/Chronos$Companion;Lio/github/shorelinedev/chronos/PlatformSupport;Lio/github/shorelinedev/chronos/ChronosConfig;)Lio/github/shorelinedev/chronos/Chronos;
+}
+
+public final class io/github/shorelinedev/chronos/PlatformSupport {
+	public fun <init> (Landroid/content/Context;)V
+	public final fun getContext ()Landroid/content/Context;
+}
+
+public abstract interface annotation class io/github/shorelinedev/chronos/RegisterWorker : java/lang/annotation/Annotation {
+	public abstract fun factory ()Ljava/lang/Class;
+}
+
+public final class io/github/shorelinedev/chronos/task/CyclicDependencyException : java/lang/IllegalArgumentException {
+	public fun <init> (Ljava/lang/String;)V
+}
+
+public final class io/github/shorelinedev/chronos/task/DagValidator {
+	public static final field INSTANCE Lio/github/shorelinedev/chronos/task/DagValidator;
+	public final fun validate (Ljava/util/List;Ljava/util/List;)V
+}
+
+public final class io/github/shorelinedev/chronos/task/TaskDependencyEdge {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lio/github/shorelinedev/chronos/task/policy/DependentTaskPolicy;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lio/github/shorelinedev/chronos/task/policy/DependentTaskPolicy;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lio/github/shorelinedev/chronos/task/policy/DependentTaskPolicy;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lio/github/shorelinedev/chronos/task/policy/DependentTaskPolicy;)Lio/github/shorelinedev/chronos/task/TaskDependencyEdge;
+	public static synthetic fun copy$default (Lio/github/shorelinedev/chronos/task/TaskDependencyEdge;Ljava/lang/String;Ljava/lang/String;Lio/github/shorelinedev/chronos/task/policy/DependentTaskPolicy;ILjava/lang/Object;)Lio/github/shorelinedev/chronos/task/TaskDependencyEdge;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getChildTaskId ()Ljava/lang/String;
+	public final fun getFailurePolicy ()Lio/github/shorelinedev/chronos/task/policy/DependentTaskPolicy;
+	public final fun getParentTaskId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/shorelinedev/chronos/task/TaskGraph {
+	public static final field Companion Lio/github/shorelinedev/chronos/task/TaskGraph$Companion;
+	public fun <init> (Ljava/util/List;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun followedBy (Lio/github/shorelinedev/chronos/task/request/TaskRequest;Lio/github/shorelinedev/chronos/task/policy/DependentTaskPolicy;)Lio/github/shorelinedev/chronos/task/TaskGraph;
+	public final fun followedBy (Ljava/util/List;Lio/github/shorelinedev/chronos/task/policy/DependentTaskPolicy;)Lio/github/shorelinedev/chronos/task/TaskGraph;
+	public static synthetic fun followedBy$default (Lio/github/shorelinedev/chronos/task/TaskGraph;Lio/github/shorelinedev/chronos/task/request/TaskRequest;Lio/github/shorelinedev/chronos/task/policy/DependentTaskPolicy;ILjava/lang/Object;)Lio/github/shorelinedev/chronos/task/TaskGraph;
+	public static synthetic fun followedBy$default (Lio/github/shorelinedev/chronos/task/TaskGraph;Ljava/util/List;Lio/github/shorelinedev/chronos/task/policy/DependentTaskPolicy;ILjava/lang/Object;)Lio/github/shorelinedev/chronos/task/TaskGraph;
+	public final fun getEdges ()Ljava/util/List;
+	public final fun getLeafTasks ()Ljava/util/List;
+	public final fun getTasks ()Ljava/util/List;
+	public final fun isEmpty ()Z
+	public final fun topologicalOrder ()Ljava/util/List;
+}
+
+public final class io/github/shorelinedev/chronos/task/TaskGraph$Companion {
+	public final fun merge (Ljava/util/List;Lio/github/shorelinedev/chronos/task/policy/DependentTaskPolicy;)Lio/github/shorelinedev/chronos/task/TaskGraph;
+	public final fun merge ([Lio/github/shorelinedev/chronos/task/TaskGraph;Lio/github/shorelinedev/chronos/task/policy/DependentTaskPolicy;)Lio/github/shorelinedev/chronos/task/TaskGraph;
+	public static synthetic fun merge$default (Lio/github/shorelinedev/chronos/task/TaskGraph$Companion;Ljava/util/List;Lio/github/shorelinedev/chronos/task/policy/DependentTaskPolicy;ILjava/lang/Object;)Lio/github/shorelinedev/chronos/task/TaskGraph;
+	public static synthetic fun merge$default (Lio/github/shorelinedev/chronos/task/TaskGraph$Companion;[Lio/github/shorelinedev/chronos/task/TaskGraph;Lio/github/shorelinedev/chronos/task/policy/DependentTaskPolicy;ILjava/lang/Object;)Lio/github/shorelinedev/chronos/task/TaskGraph;
+	public final fun of (Lio/github/shorelinedev/chronos/task/request/TaskRequest;)Lio/github/shorelinedev/chronos/task/TaskGraph;
+	public final fun of (Ljava/util/List;)Lio/github/shorelinedev/chronos/task/TaskGraph;
+}
+
+public final class io/github/shorelinedev/chronos/task/TaskGraphBuilder {
+	public fun <init> ()V
+	public final fun add (Lio/github/shorelinedev/chronos/task/request/TaskRequest;Ljava/util/List;Lio/github/shorelinedev/chronos/task/policy/DependentTaskPolicy;)Lio/github/shorelinedev/chronos/task/request/TaskRequest;
+	public static synthetic fun add$default (Lio/github/shorelinedev/chronos/task/TaskGraphBuilder;Lio/github/shorelinedev/chronos/task/request/TaskRequest;Ljava/util/List;Lio/github/shorelinedev/chronos/task/policy/DependentTaskPolicy;ILjava/lang/Object;)Lio/github/shorelinedev/chronos/task/request/TaskRequest;
+	public final fun addEdge (Lio/github/shorelinedev/chronos/task/request/TaskRequest;Lio/github/shorelinedev/chronos/task/request/TaskRequest;Lio/github/shorelinedev/chronos/task/policy/DependentTaskPolicy;)V
+	public static synthetic fun addEdge$default (Lio/github/shorelinedev/chronos/task/TaskGraphBuilder;Lio/github/shorelinedev/chronos/task/request/TaskRequest;Lio/github/shorelinedev/chronos/task/request/TaskRequest;Lio/github/shorelinedev/chronos/task/policy/DependentTaskPolicy;ILjava/lang/Object;)V
+	public final fun build ()Lio/github/shorelinedev/chronos/task/TaskGraph;
+}
+
+public final class io/github/shorelinedev/chronos/task/TaskGraphKt {
+	public static final fun buildTaskGraph (Lkotlin/jvm/functions/Function1;)Lio/github/shorelinedev/chronos/task/TaskGraph;
+}
+
+public abstract class io/github/shorelinedev/chronos/task/TaskResult {
+}
+
+public final class io/github/shorelinedev/chronos/task/TaskResult$Failure : io/github/shorelinedev/chronos/task/TaskResult {
+	public fun <init> ()V
+	public fun <init> (Lio/github/shorelinedev/chronos/task/model/TaskData;)V
+	public synthetic fun <init> (Lio/github/shorelinedev/chronos/task/model/TaskData;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lio/github/shorelinedev/chronos/task/model/TaskData;
+	public final fun copy (Lio/github/shorelinedev/chronos/task/model/TaskData;)Lio/github/shorelinedev/chronos/task/TaskResult$Failure;
+	public static synthetic fun copy$default (Lio/github/shorelinedev/chronos/task/TaskResult$Failure;Lio/github/shorelinedev/chronos/task/model/TaskData;ILjava/lang/Object;)Lio/github/shorelinedev/chronos/task/TaskResult$Failure;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getOutputData ()Lio/github/shorelinedev/chronos/task/model/TaskData;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/shorelinedev/chronos/task/TaskResult$Retry : io/github/shorelinedev/chronos/task/TaskResult {
+	public static final field INSTANCE Lio/github/shorelinedev/chronos/task/TaskResult$Retry;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/shorelinedev/chronos/task/TaskResult$Success : io/github/shorelinedev/chronos/task/TaskResult {
+	public fun <init> ()V
+	public fun <init> (Lio/github/shorelinedev/chronos/task/model/TaskData;)V
+	public synthetic fun <init> (Lio/github/shorelinedev/chronos/task/model/TaskData;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lio/github/shorelinedev/chronos/task/model/TaskData;
+	public final fun copy (Lio/github/shorelinedev/chronos/task/model/TaskData;)Lio/github/shorelinedev/chronos/task/TaskResult$Success;
+	public static synthetic fun copy$default (Lio/github/shorelinedev/chronos/task/TaskResult$Success;Lio/github/shorelinedev/chronos/task/model/TaskData;ILjava/lang/Object;)Lio/github/shorelinedev/chronos/task/TaskResult$Success;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getOutputData ()Lio/github/shorelinedev/chronos/task/model/TaskData;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/shorelinedev/chronos/task/TaskState : java/lang/Enum {
+	public static final field CANCELLED Lio/github/shorelinedev/chronos/task/TaskState;
+	public static final field ENQUEUED Lio/github/shorelinedev/chronos/task/TaskState;
+	public static final field FAILED Lio/github/shorelinedev/chronos/task/TaskState;
+	public static final field RETRYING Lio/github/shorelinedev/chronos/task/TaskState;
+	public static final field RUNNING Lio/github/shorelinedev/chronos/task/TaskState;
+	public static final field SUCCEEDED Lio/github/shorelinedev/chronos/task/TaskState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun isFinished ()Z
+	public static fun valueOf (Ljava/lang/String;)Lio/github/shorelinedev/chronos/task/TaskState;
+	public static fun values ()[Lio/github/shorelinedev/chronos/task/TaskState;
+}
+
+public abstract interface annotation class io/github/shorelinedev/chronos/task/constraints/BestEffortOnIOS : java/lang/annotation/Annotation {
+	public abstract fun message ()Ljava/lang/String;
+}
+
+public final class io/github/shorelinedev/chronos/task/constraints/EnvironmentConstraints {
+	public fun <init> ()V
+	public fun <init> (Lio/github/shorelinedev/chronos/task/constraints/NetworkType;ZZZZLio/github/shorelinedev/chronos/task/constraints/TimeWindow;)V
+	public synthetic fun <init> (Lio/github/shorelinedev/chronos/task/constraints/NetworkType;ZZZZLio/github/shorelinedev/chronos/task/constraints/TimeWindow;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lio/github/shorelinedev/chronos/task/constraints/NetworkType;
+	public final fun component2 ()Z
+	public final fun component3 ()Z
+	public final fun component4 ()Z
+	public final fun component5 ()Z
+	public final fun component6 ()Lio/github/shorelinedev/chronos/task/constraints/TimeWindow;
+	public final fun copy (Lio/github/shorelinedev/chronos/task/constraints/NetworkType;ZZZZLio/github/shorelinedev/chronos/task/constraints/TimeWindow;)Lio/github/shorelinedev/chronos/task/constraints/EnvironmentConstraints;
+	public static synthetic fun copy$default (Lio/github/shorelinedev/chronos/task/constraints/EnvironmentConstraints;Lio/github/shorelinedev/chronos/task/constraints/NetworkType;ZZZZLio/github/shorelinedev/chronos/task/constraints/TimeWindow;ILjava/lang/Object;)Lio/github/shorelinedev/chronos/task/constraints/EnvironmentConstraints;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAllowedTimeWindow ()Lio/github/shorelinedev/chronos/task/constraints/TimeWindow;
+	public final fun getRequiredNetworkType ()Lio/github/shorelinedev/chronos/task/constraints/NetworkType;
+	public final fun getRequiresBatteryNotLow ()Z
+	public final fun getRequiresCharging ()Z
+	public final fun getRequiresDeviceIdle ()Z
+	public final fun getRequiresStorageNotLow ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/shorelinedev/chronos/task/constraints/EnvironmentConstraints$Builder {
+	public fun <init> ()V
+	public final fun build ()Lio/github/shorelinedev/chronos/task/constraints/EnvironmentConstraints;
+	public final fun setAllowedTimeWindow (Lio/github/shorelinedev/chronos/task/constraints/TimeWindow;)Lio/github/shorelinedev/chronos/task/constraints/EnvironmentConstraints$Builder;
+	public final fun setRequiredNetworkType (Lio/github/shorelinedev/chronos/task/constraints/NetworkType;)Lio/github/shorelinedev/chronos/task/constraints/EnvironmentConstraints$Builder;
+	public final fun setRequiresBatteryNotLow (Z)Lio/github/shorelinedev/chronos/task/constraints/EnvironmentConstraints$Builder;
+	public final fun setRequiresCharging (Z)Lio/github/shorelinedev/chronos/task/constraints/EnvironmentConstraints$Builder;
+	public final fun setRequiresDeviceIdle (Z)Lio/github/shorelinedev/chronos/task/constraints/EnvironmentConstraints$Builder;
+	public final fun setRequiresStorageNotLow (Z)Lio/github/shorelinedev/chronos/task/constraints/EnvironmentConstraints$Builder;
+}
+
+public final class io/github/shorelinedev/chronos/task/constraints/NetworkType : java/lang/Enum {
+	public static final field CONNECTED Lio/github/shorelinedev/chronos/task/constraints/NetworkType;
+	public static final field NOT_REQUIRED Lio/github/shorelinedev/chronos/task/constraints/NetworkType;
+	public static final field UNMETERED Lio/github/shorelinedev/chronos/task/constraints/NetworkType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/shorelinedev/chronos/task/constraints/NetworkType;
+	public static fun values ()[Lio/github/shorelinedev/chronos/task/constraints/NetworkType;
+}
+
+public final class io/github/shorelinedev/chronos/task/constraints/TimeWindow {
+	public fun <init> (IILjava/lang/String;)V
+	public synthetic fun <init> (IILjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()Ljava/lang/String;
+	public final fun contains (Lkotlin/time/Instant;)Z
+	public final fun copy (IILjava/lang/String;)Lio/github/shorelinedev/chronos/task/constraints/TimeWindow;
+	public static synthetic fun copy$default (Lio/github/shorelinedev/chronos/task/constraints/TimeWindow;IILjava/lang/String;ILjava/lang/Object;)Lio/github/shorelinedev/chronos/task/constraints/TimeWindow;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEndHour ()I
+	public final fun getStartHour ()I
+	public final fun getTimeZone ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/shorelinedev/chronos/task/model/TaskData {
+	public static final field Companion Lio/github/shorelinedev/chronos/task/model/TaskData$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/util/Map;)V
+	public synthetic fun <init> (Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/Map;
+	public final fun copy (Ljava/util/Map;)Lio/github/shorelinedev/chronos/task/model/TaskData;
+	public static synthetic fun copy$default (Lio/github/shorelinedev/chronos/task/model/TaskData;Ljava/util/Map;ILjava/lang/Object;)Lio/github/shorelinedev/chronos/task/model/TaskData;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBoolean (Ljava/lang/String;Z)Z
+	public final fun getBooleanList (Ljava/lang/String;)Ljava/util/List;
+	public final fun getDouble (Ljava/lang/String;D)D
+	public final fun getDoubleList (Ljava/lang/String;)Ljava/util/List;
+	public final fun getInt (Ljava/lang/String;I)I
+	public final fun getIntList (Ljava/lang/String;)Ljava/util/List;
+	public final fun getList (Ljava/lang/String;)Ljava/util/List;
+	public final fun getLong (Ljava/lang/String;J)J
+	public final fun getLongList (Ljava/lang/String;)Ljava/util/List;
+	public final fun getSize ()I
+	public final fun getString (Ljava/lang/String;)Ljava/lang/String;
+	public final fun getStringList (Ljava/lang/String;)Ljava/util/List;
+	public final fun getValues ()Ljava/util/Map;
+	public fun hashCode ()I
+	public final fun isEmpty ()Z
+	public final fun isNotEmpty ()Z
+	public final fun mergeWith (Lio/github/shorelinedev/chronos/task/model/TaskData;)Lio/github/shorelinedev/chronos/task/model/TaskData;
+	public final fun toMap ()Ljava/util/Map;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/shorelinedev/chronos/task/model/TaskData$Companion {
+}
+
+public final class io/github/shorelinedev/chronos/task/model/TaskDataKt {
+	public static final fun taskDataOf ([Lkotlin/Pair;)Lio/github/shorelinedev/chronos/task/model/TaskData;
+}
+
+public final class io/github/shorelinedev/chronos/task/model/TaskInfo {
+	public fun <init> (Ljava/lang/String;Lio/github/shorelinedev/chronos/task/TaskState;Lio/github/shorelinedev/chronos/task/model/TaskData;Lio/github/shorelinedev/chronos/task/model/TaskData;I)V
+	public fun <init> (Ljava/lang/String;Lio/github/shorelinedev/chronos/task/TaskState;Lio/github/shorelinedev/chronos/task/model/TaskData;Lio/github/shorelinedev/chronos/task/model/TaskData;ILjava/util/Set;Ljava/lang/String;Ljava/lang/String;J)V
+	public synthetic fun <init> (Ljava/lang/String;Lio/github/shorelinedev/chronos/task/TaskState;Lio/github/shorelinedev/chronos/task/model/TaskData;Lio/github/shorelinedev/chronos/task/model/TaskData;ILjava/util/Set;Ljava/lang/String;Ljava/lang/String;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lio/github/shorelinedev/chronos/task/TaskState;
+	public final fun component3 ()Lio/github/shorelinedev/chronos/task/model/TaskData;
+	public final fun component4 ()Lio/github/shorelinedev/chronos/task/model/TaskData;
+	public final fun component5 ()I
+	public final fun component6 ()Ljava/util/Set;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun component8 ()Ljava/lang/String;
+	public final fun component9 ()J
+	public final fun copy (Ljava/lang/String;Lio/github/shorelinedev/chronos/task/TaskState;Lio/github/shorelinedev/chronos/task/model/TaskData;Lio/github/shorelinedev/chronos/task/model/TaskData;ILjava/util/Set;Ljava/lang/String;Ljava/lang/String;J)Lio/github/shorelinedev/chronos/task/model/TaskInfo;
+	public static synthetic fun copy$default (Lio/github/shorelinedev/chronos/task/model/TaskInfo;Ljava/lang/String;Lio/github/shorelinedev/chronos/task/TaskState;Lio/github/shorelinedev/chronos/task/model/TaskData;Lio/github/shorelinedev/chronos/task/model/TaskData;ILjava/util/Set;Ljava/lang/String;Ljava/lang/String;JILjava/lang/Object;)Lio/github/shorelinedev/chronos/task/model/TaskInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getErrorMessage ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getOutputData ()Lio/github/shorelinedev/chronos/task/model/TaskData;
+	public final fun getProgress ()Lio/github/shorelinedev/chronos/task/model/TaskData;
+	public final fun getRunAttemptCount ()I
+	public final fun getScheduledAt ()J
+	public final fun getState ()Lio/github/shorelinedev/chronos/task/TaskState;
+	public final fun getTags ()Ljava/util/Set;
+	public final fun getUniqueName ()Ljava/lang/String;
+	public final fun getWorkerClassName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun isFinished ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/shorelinedev/chronos/task/policy/BackoffPolicy : java/lang/Enum {
+	public static final field EXPONENTIAL Lio/github/shorelinedev/chronos/task/policy/BackoffPolicy;
+	public static final field LINEAR Lio/github/shorelinedev/chronos/task/policy/BackoffPolicy;
+	public final fun calculateDelay (JI)J
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/shorelinedev/chronos/task/policy/BackoffPolicy;
+	public static fun values ()[Lio/github/shorelinedev/chronos/task/policy/BackoffPolicy;
+}
+
+public final class io/github/shorelinedev/chronos/task/policy/DependentTaskPolicy : java/lang/Enum {
+	public static final field CONTINUE_ON_FAILURE Lio/github/shorelinedev/chronos/task/policy/DependentTaskPolicy;
+	public static final field STOP_ON_FAILURE Lio/github/shorelinedev/chronos/task/policy/DependentTaskPolicy;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/shorelinedev/chronos/task/policy/DependentTaskPolicy;
+	public static fun values ()[Lio/github/shorelinedev/chronos/task/policy/DependentTaskPolicy;
+}
+
+public final class io/github/shorelinedev/chronos/task/policy/ExistingTaskPolicy : java/lang/Enum {
+	public static final field APPEND Lio/github/shorelinedev/chronos/task/policy/ExistingTaskPolicy;
+	public static final field APPEND_OR_REPLACE Lio/github/shorelinedev/chronos/task/policy/ExistingTaskPolicy;
+	public static final field KEEP Lio/github/shorelinedev/chronos/task/policy/ExistingTaskPolicy;
+	public static final field REPLACE Lio/github/shorelinedev/chronos/task/policy/ExistingTaskPolicy;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/shorelinedev/chronos/task/policy/ExistingTaskPolicy;
+	public static fun values ()[Lio/github/shorelinedev/chronos/task/policy/ExistingTaskPolicy;
+}
+
+public abstract class io/github/shorelinedev/chronos/task/policy/InputMerger {
+	public static final field Companion Lio/github/shorelinedev/chronos/task/policy/InputMerger$Companion;
+	public abstract fun getId ()Ljava/lang/String;
+	public abstract fun merge (Ljava/util/List;)Lio/github/shorelinedev/chronos/task/model/TaskData;
+}
+
+public final class io/github/shorelinedev/chronos/task/policy/InputMerger$ArrayCreating : io/github/shorelinedev/chronos/task/policy/InputMerger {
+	public static final field INSTANCE Lio/github/shorelinedev/chronos/task/policy/InputMerger$ArrayCreating;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun merge (Ljava/util/List;)Lio/github/shorelinedev/chronos/task/model/TaskData;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/shorelinedev/chronos/task/policy/InputMerger$Companion {
+	public final fun fromId (Ljava/lang/String;)Lio/github/shorelinedev/chronos/task/policy/InputMerger;
+}
+
+public final class io/github/shorelinedev/chronos/task/policy/InputMerger$Overwriting : io/github/shorelinedev/chronos/task/policy/InputMerger {
+	public static final field INSTANCE Lio/github/shorelinedev/chronos/task/policy/InputMerger$Overwriting;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun merge (Ljava/util/List;)Lio/github/shorelinedev/chronos/task/model/TaskData;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/shorelinedev/chronos/task/request/OneTimeTaskRequest : io/github/shorelinedev/chronos/task/request/TaskRequest {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lio/github/shorelinedev/chronos/task/model/TaskData;Lio/github/shorelinedev/chronos/task/constraints/EnvironmentConstraints;JLkotlin/time/Duration;Lio/github/shorelinedev/chronos/task/policy/BackoffPolicy;JILjava/util/Set;Lio/github/shorelinedev/chronos/task/policy/InputMerger;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getBackoffDelay-UwyO8pc ()J
+	public fun getBackoffPolicy ()Lio/github/shorelinedev/chronos/task/policy/BackoffPolicy;
+	public fun getConstraints ()Lio/github/shorelinedev/chronos/task/constraints/EnvironmentConstraints;
+	public fun getId ()Ljava/lang/String;
+	public fun getInitialDelay-UwyO8pc ()J
+	public fun getInputMerger ()Lio/github/shorelinedev/chronos/task/policy/InputMerger;
+	public fun getMaxRetries ()I
+	public fun getRepeatInterval-FghU774 ()Lkotlin/time/Duration;
+	public fun getTags ()Ljava/util/Set;
+	public fun getTaskData ()Lio/github/shorelinedev/chronos/task/model/TaskData;
+	public fun getTimeout-FghU774 ()Lkotlin/time/Duration;
+	public fun getWorkerClassName ()Ljava/lang/String;
+	public fun isExpedited ()Z
+	public fun isPeriodic ()Z
+}
+
+public final class io/github/shorelinedev/chronos/task/request/OneTimeTaskRequest$Builder : io/github/shorelinedev/chronos/task/request/TaskRequestBuilder {
+	public fun <init> (Lkotlin/reflect/KClass;)V
+	public synthetic fun construct ()Lio/github/shorelinedev/chronos/task/request/TaskRequest;
+	public synthetic fun self ()Lio/github/shorelinedev/chronos/task/request/TaskRequestBuilder;
+	public final fun setExpedited (Z)Lio/github/shorelinedev/chronos/task/request/OneTimeTaskRequest$Builder;
+	public static synthetic fun setExpedited$default (Lio/github/shorelinedev/chronos/task/request/OneTimeTaskRequest$Builder;ZILjava/lang/Object;)Lio/github/shorelinedev/chronos/task/request/OneTimeTaskRequest$Builder;
+}
+
+public final class io/github/shorelinedev/chronos/task/request/PeriodicTaskRequest : io/github/shorelinedev/chronos/task/request/TaskRequest {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lio/github/shorelinedev/chronos/task/model/TaskData;Lio/github/shorelinedev/chronos/task/constraints/EnvironmentConstraints;JLkotlin/time/Duration;Lio/github/shorelinedev/chronos/task/policy/BackoffPolicy;JILjava/util/Set;JLio/github/shorelinedev/chronos/task/policy/InputMerger;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getBackoffDelay-UwyO8pc ()J
+	public fun getBackoffPolicy ()Lio/github/shorelinedev/chronos/task/policy/BackoffPolicy;
+	public fun getConstraints ()Lio/github/shorelinedev/chronos/task/constraints/EnvironmentConstraints;
+	public fun getId ()Ljava/lang/String;
+	public fun getInitialDelay-UwyO8pc ()J
+	public fun getInputMerger ()Lio/github/shorelinedev/chronos/task/policy/InputMerger;
+	public fun getMaxRetries ()I
+	public synthetic fun getRepeatInterval-FghU774 ()Lkotlin/time/Duration;
+	public fun getRepeatInterval-UwyO8pc ()J
+	public fun getTags ()Ljava/util/Set;
+	public fun getTaskData ()Lio/github/shorelinedev/chronos/task/model/TaskData;
+	public fun getTimeout-FghU774 ()Lkotlin/time/Duration;
+	public fun getWorkerClassName ()Ljava/lang/String;
+	public fun isPeriodic ()Z
+}
+
+public final class io/github/shorelinedev/chronos/task/request/PeriodicTaskRequest$Builder : io/github/shorelinedev/chronos/task/request/TaskRequestBuilder {
+	public synthetic fun <init> (Lkotlin/reflect/KClass;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun construct ()Lio/github/shorelinedev/chronos/task/request/TaskRequest;
+	public synthetic fun self ()Lio/github/shorelinedev/chronos/task/request/TaskRequestBuilder;
+}
+
+public final class io/github/shorelinedev/chronos/task/request/TaskDataBuilder {
+	public fun <init> ()V
+	public final fun build ()Lio/github/shorelinedev/chronos/task/model/TaskData;
+	public final fun put (Ljava/lang/String;D)V
+	public final fun put (Ljava/lang/String;F)V
+	public final fun put (Ljava/lang/String;I)V
+	public final fun put (Ljava/lang/String;J)V
+	public final fun put (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun put (Ljava/lang/String;Z)V
+	public final fun putBooleanList (Ljava/lang/String;Ljava/util/List;)V
+	public final fun putDoubleList (Ljava/lang/String;Ljava/util/List;)V
+	public final fun putIntList (Ljava/lang/String;Ljava/util/List;)V
+	public final fun putLongList (Ljava/lang/String;Ljava/util/List;)V
+	public final fun putStringList (Ljava/lang/String;Ljava/util/List;)V
+}
+
+public abstract class io/github/shorelinedev/chronos/task/request/TaskRequest {
+	public abstract fun getBackoffDelay-UwyO8pc ()J
+	public abstract fun getBackoffPolicy ()Lio/github/shorelinedev/chronos/task/policy/BackoffPolicy;
+	public abstract fun getConstraints ()Lio/github/shorelinedev/chronos/task/constraints/EnvironmentConstraints;
+	public abstract fun getId ()Ljava/lang/String;
+	public abstract fun getInitialDelay-UwyO8pc ()J
+	public abstract fun getInputMerger ()Lio/github/shorelinedev/chronos/task/policy/InputMerger;
+	public abstract fun getMaxRetries ()I
+	public abstract fun getRepeatInterval-FghU774 ()Lkotlin/time/Duration;
+	public abstract fun getTags ()Ljava/util/Set;
+	public abstract fun getTaskData ()Lio/github/shorelinedev/chronos/task/model/TaskData;
+	public abstract fun getTimeout-FghU774 ()Lkotlin/time/Duration;
+	public abstract fun getWorkerClassName ()Ljava/lang/String;
+	public fun isExpedited ()Z
+	public abstract fun isPeriodic ()Z
+}
+
+public abstract class io/github/shorelinedev/chronos/task/request/TaskRequestBuilder {
+	public synthetic fun <init> (Lkotlin/reflect/KClass;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun addTag (Ljava/lang/String;)Lio/github/shorelinedev/chronos/task/request/TaskRequestBuilder;
+	public final fun build ()Lio/github/shorelinedev/chronos/task/request/TaskRequest;
+	protected abstract fun construct ()Lio/github/shorelinedev/chronos/task/request/TaskRequest;
+	protected final fun getBackoffDelay-UwyO8pc ()J
+	protected final fun getBackoffPolicy ()Lio/github/shorelinedev/chronos/task/policy/BackoffPolicy;
+	protected final fun getConstraints ()Lio/github/shorelinedev/chronos/task/constraints/EnvironmentConstraints;
+	protected final fun getId ()Ljava/lang/String;
+	protected final fun getInitialDelay-UwyO8pc ()J
+	protected final fun getInputData ()Lio/github/shorelinedev/chronos/task/model/TaskData;
+	protected final fun getInputMerger ()Lio/github/shorelinedev/chronos/task/policy/InputMerger;
+	protected final fun getMaxRetries ()I
+	protected final fun getResolvedWorkerClassName ()Ljava/lang/String;
+	protected final fun getTags ()Ljava/util/Set;
+	protected final fun getTimeout-FghU774 ()Lkotlin/time/Duration;
+	protected abstract fun self ()Lio/github/shorelinedev/chronos/task/request/TaskRequestBuilder;
+	public final fun setBackoffCriteria-8Mi8wO0 (Lio/github/shorelinedev/chronos/task/policy/BackoffPolicy;JI)Lio/github/shorelinedev/chronos/task/request/TaskRequestBuilder;
+	protected final fun setBackoffDelay-LRDsOJo (J)V
+	protected final fun setBackoffPolicy (Lio/github/shorelinedev/chronos/task/policy/BackoffPolicy;)V
+	public final fun setConstraints (Lio/github/shorelinedev/chronos/task/constraints/EnvironmentConstraints;)Lio/github/shorelinedev/chronos/task/request/TaskRequestBuilder;
+	protected final fun setConstraints (Lio/github/shorelinedev/chronos/task/constraints/EnvironmentConstraints;)V
+	protected final fun setId (Ljava/lang/String;)V
+	public final fun setInitialDelay-LRDsOJo (J)Lio/github/shorelinedev/chronos/task/request/TaskRequestBuilder;
+	protected final fun setInitialDelay-LRDsOJo (J)V
+	public final fun setInputData (Lio/github/shorelinedev/chronos/task/model/TaskData;)Lio/github/shorelinedev/chronos/task/request/TaskRequestBuilder;
+	protected final fun setInputData (Lio/github/shorelinedev/chronos/task/model/TaskData;)V
+	public final fun setInputMerger (Lio/github/shorelinedev/chronos/task/policy/InputMerger;)Lio/github/shorelinedev/chronos/task/request/TaskRequestBuilder;
+	protected final fun setInputMerger (Lio/github/shorelinedev/chronos/task/policy/InputMerger;)V
+	protected final fun setMaxRetries (I)V
+	protected final fun setTimeout-BwNAW2A (Lkotlin/time/Duration;)V
+	public final fun setTimeout-LRDsOJo (J)Lio/github/shorelinedev/chronos/task/request/TaskRequestBuilder;
+	protected fun validateSpecific ()V
+}
+
+public final class io/github/shorelinedev/chronos/task/request/TaskRequestDslKt {
+	public static final fun buildTaskData (Lkotlin/jvm/functions/Function1;)Lio/github/shorelinedev/chronos/task/model/TaskData;
+	public static final fun environmentConstraints (Lkotlin/jvm/functions/Function1;)Lio/github/shorelinedev/chronos/task/constraints/EnvironmentConstraints;
+	public static final fun withConstraints (Lio/github/shorelinedev/chronos/task/request/TaskRequestBuilder;Lkotlin/jvm/functions/Function1;)Lio/github/shorelinedev/chronos/task/request/TaskRequestBuilder;
+	public static final fun withInputData (Lio/github/shorelinedev/chronos/task/request/TaskRequestBuilder;Lkotlin/jvm/functions/Function1;)Lio/github/shorelinedev/chronos/task/request/TaskRequestBuilder;
+}
+
+public final class io/github/shorelinedev/chronos/worker/ChronosWorkers {
+	public static final field INSTANCE Lio/github/shorelinedev/chronos/worker/ChronosWorkers;
+	public final fun isRegistered (Ljava/lang/String;)Z
+	public final fun register (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+}
+
+public final class io/github/shorelinedev/chronos/worker/ForegroundInfo {
+	public fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun copy (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lio/github/shorelinedev/chronos/worker/ForegroundInfo;
+	public static synthetic fun copy$default (Lio/github/shorelinedev/chronos/worker/ForegroundInfo;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/github/shorelinedev/chronos/worker/ForegroundInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getChannelId ()Ljava/lang/String;
+	public final fun getChannelName ()Ljava/lang/String;
+	public final fun getMessage ()Ljava/lang/String;
+	public final fun getNotificationId ()I
+	public final fun getTitle ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface annotation class io/github/shorelinedev/chronos/worker/InternalChronosApi : java/lang/annotation/Annotation {
+}
+
+public final class io/github/shorelinedev/chronos/worker/StopReason : java/lang/Enum {
+	public static final field CANCELLED Lio/github/shorelinedev/chronos/worker/StopReason;
+	public static final field TIMEOUT Lio/github/shorelinedev/chronos/worker/StopReason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/shorelinedev/chronos/worker/StopReason;
+	public static fun values ()[Lio/github/shorelinedev/chronos/worker/StopReason;
+}
+
+public abstract class io/github/shorelinedev/chronos/worker/TaskWorker {
+	public fun <init> ()V
+	public fun <init> (Lio/github/shorelinedev/chronos/task/model/TaskData;)V
+	public synthetic fun <init> (Lio/github/shorelinedev/chronos/task/model/TaskData;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public abstract fun doWork (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getInputData ()Lio/github/shorelinedev/chronos/task/model/TaskData;
+	public fun onStopped (Lio/github/shorelinedev/chronos/worker/StopReason;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun setForeground (Lio/github/shorelinedev/chronos/worker/ForegroundInfo;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun setForegroundListener (Lkotlin/jvm/functions/Function2;)V
+	public final fun setProgress (Lio/github/shorelinedev/chronos/task/model/TaskData;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun setProgressListener (Lkotlin/jvm/functions/Function2;)V
+}
+
+public final class io/github/shorelinedev/chronos/worker/WorkerRegistry {
+	public fun <init> ()V
+	public final fun createWorker (Ljava/lang/String;Lio/github/shorelinedev/chronos/task/model/TaskData;)Lio/github/shorelinedev/chronos/worker/TaskWorker;
+	public final fun isRegistered (Ljava/lang/String;)Z
+	public final fun register (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+	public final fun registerAll (Ljava/util/Map;)V
+}
+

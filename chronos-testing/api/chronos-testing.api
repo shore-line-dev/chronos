@@ -1,0 +1,41 @@
+public final class io/github/shorelinedev/chronos/testing/FakeClock : kotlin/time/Clock {
+	public fun <init> ()V
+	public fun <init> (J)V
+	public synthetic fun <init> (JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun advance (J)V
+	public final fun getNowMs ()J
+	public fun now ()Lkotlin/time/Instant;
+	public final fun setNowMs (J)V
+}
+
+public final class io/github/shorelinedev/chronos/testing/TestChronos : io/github/shorelinedev/chronos/Chronos {
+	public fun <init> ()V
+	public fun <init> (Lio/github/shorelinedev/chronos/worker/WorkerRegistry;)V
+	public fun <init> (Lio/github/shorelinedev/chronos/worker/WorkerRegistry;Lio/github/shorelinedev/chronos/testing/FakeClock;)V
+	public fun <init> (Lio/github/shorelinedev/chronos/worker/WorkerRegistry;Lio/github/shorelinedev/chronos/testing/FakeClock;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Lio/github/shorelinedev/chronos/worker/WorkerRegistry;Lio/github/shorelinedev/chronos/testing/FakeClock;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun advanceTimeByAndRun-VtjQ1oo (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun cancelAllTasks ()V
+	public fun cancelTaskById (Ljava/lang/String;)V
+	public fun cancelTaskByName (Ljava/lang/String;)V
+	public fun cancelTaskByTag (Ljava/lang/String;)V
+	public fun close ()V
+	public fun enqueue (Lio/github/shorelinedev/chronos/task/TaskGraph;)V
+	public fun enqueue (Ljava/lang/String;Lio/github/shorelinedev/chronos/task/policy/ExistingTaskPolicy;Lio/github/shorelinedev/chronos/task/TaskGraph;)V
+	public fun enqueuePeriodicTask (Ljava/lang/String;Lio/github/shorelinedev/chronos/task/policy/ExistingTaskPolicy;Lio/github/shorelinedev/chronos/task/request/PeriodicTaskRequest;)V
+	public fun enqueueTask (Ljava/lang/String;Lio/github/shorelinedev/chronos/task/policy/ExistingTaskPolicy;Lio/github/shorelinedev/chronos/task/request/OneTimeTaskRequest;)V
+	public final fun getClock ()Lio/github/shorelinedev/chronos/testing/FakeClock;
+	public final fun getConstraintEvaluator ()Lkotlin/jvm/functions/Function1;
+	public final fun getEnqueuedRequests ()Ljava/util/List;
+	public fun getRegistry ()Lio/github/shorelinedev/chronos/worker/WorkerRegistry;
+	public fun getTask (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun getTasksByName (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun getTasksByTag (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun observeTask (Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
+	public fun observeTasksByName (Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
+	public fun observeTasksByTag (Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
+	public fun pruneFinishedTasks (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun runPendingTasksNow (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun setConstraintEvaluator (Lkotlin/jvm/functions/Function1;)V
+}
+

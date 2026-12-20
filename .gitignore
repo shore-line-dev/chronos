@@ -1,0 +1,17 @@
+*.iml
+.gradle
+.idea/
+.kotlin/
+.konan/
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+/local.properties
+/chronos-core/build
+/chronos-processor/build
+/chronos-testing/build
+/sample/build
+/doc/

@@ -1,0 +1,13 @@
+plugins {
+    kotlin("jvm")
+}
+
+kotlin {
+    jvmToolchain(17)
+    explicitApi()
+}
+
+dependencies {
+    implementation(libs.ksp.api)
+    implementation(libs.kotlinpoet.ksp)
+}
