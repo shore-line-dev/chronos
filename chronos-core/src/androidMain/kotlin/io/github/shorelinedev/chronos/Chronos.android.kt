@@ -14,6 +14,7 @@ import io.github.shorelinedev.chronos.storage.createRoomDatabase
 import io.github.shorelinedev.chronos.worker.ChronosWorkers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Mutex
 
 /**
@@ -56,6 +57,8 @@ internal fun buildAndroidChronos(
             foregroundDispatcher = AndroidForegroundDispatcher(context = appContext),
         )
 
+    val wakeChannel = Channel<Unit>(capacity = Channel.CONFLATED)
+
     val coordinator =
         TaskCoordinator(
             db = db,
@@ -65,6 +68,7 @@ internal fun buildAndroidChronos(
             wakeScheduler = wakeScheduler,
             autoPruneFinishedAfterMs = config.autoPruneFinishedAfter?.inWholeMilliseconds,
             workerScope = coroutineScope,
+            wakeChannel = wakeChannel,
         )
 
     val daemon =
@@ -74,6 +78,7 @@ internal fun buildAndroidChronos(
             db = db,
             context = appContext,
             onError = onError,
+            wakeChannel = wakeChannel,
         )
 
     val enqueuer =

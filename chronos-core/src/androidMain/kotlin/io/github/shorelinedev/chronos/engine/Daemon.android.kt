@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.PowerManager
 import io.github.shorelinedev.chronos.storage.ChronosDatabase
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
@@ -22,6 +23,7 @@ internal actual class Daemon actual constructor(
     private val coordinator: TaskCoordinator,
     private val db: ChronosDatabase,
     private val clock: Clock,
+    private val wakeChannel: Channel<Unit>,
 ) {
     private var appContext: Context? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
@@ -33,6 +35,7 @@ internal actual class Daemon actual constructor(
             coordinator = coordinator,
             clock = clock,
             onError = { error -> onError(error) },
+            wakeChannel = wakeChannel,
         )
 
     constructor(
@@ -42,11 +45,13 @@ internal actual class Daemon actual constructor(
         context: Context,
         clock: Clock = Clock.System,
         onError: (Throwable) -> Unit = {},
+        wakeChannel: Channel<Unit> = Channel(capacity = Channel.CONFLATED),
     ) : this(
         coroutineScope = coroutineScope,
         coordinator = coordinator,
         db = db,
         clock = clock,
+        wakeChannel = wakeChannel,
     ) {
         this.appContext = context.applicationContext
         this.onError = onError

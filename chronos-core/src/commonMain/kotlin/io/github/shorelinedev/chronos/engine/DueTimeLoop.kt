@@ -4,53 +4,45 @@ import io.github.shorelinedev.chronos.storage.ChronosDatabase
 import io.github.shorelinedev.chronos.task.TaskState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 
-/**
- * Reactive event loop that observes scheduled execution times and triggers dispatch passes.
- */
 internal class DueTimeLoop(
     private val db: ChronosDatabase,
     private val coordinator: TaskCoordinator,
     private val clock: Clock = Clock.System,
     private val blockedRecheckInterval: Duration = 5.minutes,
     private val onError: (Throwable) -> Unit = {},
+    private val wakeChannel: Channel<Unit> = Channel(capacity = Channel.CONFLATED),
 ) {
     private var loopJob: Job? = null
 
-    @Volatile
-    private var wakeChannel: Channel<Unit>? = null
-
     fun triggerWake() {
-        wakeChannel?.trySend(Unit)
+        wakeChannel.trySend(Unit)
     }
 
+    @OptIn(DelicateCoroutinesApi::class)
     fun start(coroutineScope: CoroutineScope) {
         check(loopJob == null)
-
-        val channel = Channel<Unit>(capacity = Channel.CONFLATED)
-        wakeChannel = channel
-        coordinator.onSlotFreed = { triggerWake() }
+        check(!wakeChannel.isClosedForSend) { "DueTimeLoop cannot be restarted after stop()" }
 
         loopJob =
             coroutineScope.launch {
                 val states = listOf(TaskState.ENQUEUED, TaskState.RETRYING)
 
                 launch {
-                    channel.consumeEach {
+                    for (signal in wakeChannel) {
                         try {
                             coordinator.dispatchPendingTasks()
                         } catch (e: CancellationException) {
@@ -72,7 +64,7 @@ internal class DueTimeLoop(
                             while (this@launch.isActive) {
                                 val nowMs = clock.now().toEpochMilliseconds()
                                 if (scheduledTimes.any { it <= nowMs }) {
-                                    channel.trySend(Unit)
+                                    wakeChannel.trySend(Unit)
                                 }
                                 val nextFuture = scheduledTimes.firstOrNull { it > nowMs }
                                 val untilNext = nextFuture?.minus(nowMs) ?: Long.MAX_VALUE
@@ -102,11 +94,9 @@ internal class DueTimeLoop(
     }
 
     private fun detach(): Job? {
-        coordinator.onSlotFreed = null
+        wakeChannel.close()
         val job = loopJob
         loopJob = null
-        wakeChannel?.close()
-        wakeChannel = null
         return job
     }
 }

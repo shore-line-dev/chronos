@@ -13,6 +13,7 @@ import io.github.shorelinedev.chronos.storage.createRoomDatabase
 import io.github.shorelinedev.chronos.worker.ChronosWorkers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Mutex
 
 /**
@@ -62,6 +63,8 @@ internal fun buildIosChronos(
             onWake = { coordinator.runPendingTasks() },
         )
 
+    val wakeChannel = Channel<Unit>(capacity = Channel.CONFLATED)
+
     coordinator =
         TaskCoordinator(
             db = db,
@@ -71,6 +74,7 @@ internal fun buildIosChronos(
             wakeScheduler = wakeScheduler,
             autoPruneFinishedAfterMs = config.autoPruneFinishedAfter?.inWholeMilliseconds,
             workerScope = coroutineScope,
+            wakeChannel = wakeChannel,
         )
 
     daemon =
@@ -81,6 +85,7 @@ internal fun buildIosChronos(
             scheduler = wakeScheduler,
             onStop = { networkChecker.stop() },
             onError = onError,
+            wakeChannel = wakeChannel,
         )
 
     val enqueuer =

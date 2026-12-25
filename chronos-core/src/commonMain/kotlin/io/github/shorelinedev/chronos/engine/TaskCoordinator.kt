@@ -4,6 +4,7 @@ import io.github.shorelinedev.chronos.port.ConstraintVerifier
 import io.github.shorelinedev.chronos.port.TaskExecutor
 import io.github.shorelinedev.chronos.scheduler.WakeScheduler
 import io.github.shorelinedev.chronos.storage.ChronosDatabase
+import io.github.shorelinedev.chronos.storage.TaskDao
 import io.github.shorelinedev.chronos.storage.TaskDependencyEntity
 import io.github.shorelinedev.chronos.storage.TaskEntity
 import io.github.shorelinedev.chronos.storage.getTasksByIdsChunked
@@ -18,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +44,7 @@ internal class TaskCoordinator(
     private val wakeScheduler: WakeScheduler? = null,
     private val autoPruneFinishedAfterMs: Long? = DEFAULT_AUTO_PRUNE_MS,
     private val workerScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    private val wakeChannel: SendChannel<Unit>? = null,
 ) {
     private val semaphore = Semaphore(maxConcurrentTasks)
     private val activeTasks = ActiveTaskRegistry()
@@ -49,7 +52,6 @@ internal class TaskCoordinator(
     private val startupMutex = Mutex()
     private var startupRecovered = false
     private val slotFreedCounter = MutableStateFlow(0L)
-    internal var onSlotFreed: (() -> Unit)? = null
 
     suspend fun performStartupRecovery() {
         startupMutex.withLock {
@@ -129,38 +131,53 @@ internal class TaskCoordinator(
         claimMutex.withLock {
             val dao = db.taskDao()
             val nowMs = clock.now().toEpochMilliseconds()
-            val dueTasks = dao.getDueTasks(states = DUE_STATES, nowMs = nowMs)
-            if (dueTasks.isEmpty()) return emptyList()
-
-            val activeDeps = dao.getActiveChildDependencies(activeStates = DUE_STATES)
-            val depsByChild = activeDeps.groupBy { it.childTaskId }
-            val parentIds =
-                dueTasks
-                    .flatMap { entity -> depsByChild[entity.id].orEmpty().map { it.parentTaskId } }
-                    .distinct()
-            val parentsById =
-                if (parentIds.isEmpty()) {
-                    emptyMap()
-                } else {
-                    dao.getTasksByIdsChunked(ids = parentIds).associateBy { it.id }
-                }
-
-            val passVerifier = constraintProvider.newPassVerifier()
-            val eligible =
-                dueTasks.filter { entity ->
-                    resolveDependencies(
-                        entity = entity,
-                        deps = depsByChild[entity.id].orEmpty(),
-                        parentsById = parentsById,
-                    ) &&
-                        passVerifier.isSatisfied(entity = entity)
-                }
-
-            if (eligible.isEmpty()) return emptyList()
-
             val batchJobs = mutableListOf<Job>()
-            for (entity in eligible) {
+            for (entity in findEligibleTasks(dao = dao, nowMs = nowMs)) {
                 if (!semaphore.tryAcquire()) break
+                claimAndLaunch(dao = dao, entity = entity, nowMs = nowMs)?.let(batchJobs::add)
+            }
+            batchJobs
+        }
+
+    private suspend fun findEligibleTasks(
+        dao: TaskDao,
+        nowMs: Long,
+    ): List<TaskEntity> {
+        val dueTasks = dao.getDueTasks(states = DUE_STATES, nowMs = nowMs)
+        if (dueTasks.isEmpty()) return emptyList()
+
+        val activeDeps = dao.getActiveChildDependencies(activeStates = DUE_STATES)
+        val depsByChild = activeDeps.groupBy { it.childTaskId }
+        val parentIds =
+            dueTasks
+                .flatMap { entity -> depsByChild[entity.id].orEmpty().map { it.parentTaskId } }
+                .distinct()
+        val parentsById =
+            if (parentIds.isEmpty()) {
+                emptyMap()
+            } else {
+                dao.getTasksByIdsChunked(ids = parentIds).associateBy { it.id }
+            }
+
+        val passVerifier = constraintProvider.newPassVerifier()
+        return dueTasks.filter { entity ->
+            resolveOrSettleDependencies(
+                entity = entity,
+                deps = depsByChild[entity.id].orEmpty(),
+                parentsById = parentsById,
+            ) &&
+                    passVerifier.isSatisfied(entity = entity)
+        }
+    }
+
+    private suspend fun claimAndLaunch(
+        dao: TaskDao,
+        entity: TaskEntity,
+        nowMs: Long,
+    ): Job? =
+        withContext(NonCancellable) {
+            var launched = false
+            try {
                 val claimed =
                     dao.tryClaimDueTask(
                         id = entity.id,
@@ -169,90 +186,96 @@ internal class TaskCoordinator(
                         nowMs = nowMs,
                     )
                 if (claimed == 0) {
-                    semaphore.release()
-                    continue
+                    null
+                } else {
+                    val runningEntity =
+                        entity.copy(
+                            state = TaskState.RUNNING,
+                            runAttemptCount = entity.runAttemptCount + 1,
+                        )
+                    launchTask(dao = dao, entity = runningEntity).also { launched = true }
                 }
-
-                val runningEntity =
-                    entity.copy(
-                        state = TaskState.RUNNING,
-                        runAttemptCount = entity.runAttemptCount + 1,
-                    )
-
-                var bodyEntered = false
-                val job =
-                    workerScope.launch(start = CoroutineStart.LAZY) {
-                        bodyEntered = true
-                        try {
-                            val inputData =
-                                context(dao) {
-                                    resolveInputData(entity = runningEntity)
-                                }
-                            val result =
-                                taskExecutor.execute(
-                                    entity = runningEntity,
-                                    inputData = inputData,
-                                )
-                            context(dao, clock) {
-                                handleTaskResult(entity = runningEntity, result = result)
-                            }
-                            wakeScheduler?.scheduleNextWake()
-                        } catch (e: CancellationException) {
-                            withContext(NonCancellable) {
-                                val current = dao.getTask(id = runningEntity.id)
-                                if (current != null && current.state != TaskState.CANCELLED) {
-                                    dao.resetInterruptedTask(id = runningEntity.id)
-                                } else {
-                                    context(dao, clock) {
-                                        propagateCompletion(completedTaskId = runningEntity.id)
-                                    }
-                                }
-                                runCatching { wakeScheduler?.scheduleNextWake() }
-                            }
-                            throw e
-                        } catch (e: Exception) {
-                            val failureResult =
-                                TaskResult.Failure(
-                                    outputData =
-                                        taskDataOf(
-                                            "error" to (e.message ?: "Task execution failed"),
-                                        ),
-                                )
-                            context(dao, clock) {
-                                handleTaskResult(entity = runningEntity, result = failureResult)
-                            }
-                            wakeScheduler?.scheduleNextWake()
-                        }
-                    }
-
-                activeTasks.register(taskId = runningEntity.id, job = job)
-                job.invokeOnCompletion { cause ->
-                    if (cause != null && !bodyEntered) {
-                        workerScope.launch {
-                            withContext(NonCancellable) {
-                                val current = dao.getTask(id = runningEntity.id)
-                                if (current != null && current.state != TaskState.CANCELLED) {
-                                    dao.resetInterruptedTask(id = runningEntity.id)
-                                } else {
-                                    context(dao, clock) {
-                                        propagateCompletion(completedTaskId = runningEntity.id)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    activeTasks.unregisterAsync(taskId = runningEntity.id, job = job, scope = workerScope)
-                    semaphore.release()
-                    slotFreedCounter.update { it + 1 }
-                    onSlotFreed?.invoke()
-                }
-                job.start()
-                batchJobs.add(job)
+            } finally {
+                if (!launched) semaphore.release()
             }
-            batchJobs
         }
 
-    private suspend fun resolveDependencies(
+    private suspend fun launchTask(
+        dao: TaskDao,
+        entity: TaskEntity,
+    ): Job {
+        var bodyEntered = false
+        val job =
+            workerScope.launch(start = CoroutineStart.LAZY) {
+                bodyEntered = true
+                executeTask(dao = dao, entity = entity)
+            }
+
+        activeTasks.register(taskId = entity.id, job = job)
+        job.invokeOnCompletion { cause ->
+            if (cause != null && !bodyEntered) {
+                workerScope.launch {
+                    withContext(NonCancellable) {
+                        settleInterruptedTask(dao = dao, taskId = entity.id)
+                    }
+                }
+            }
+            activeTasks.unregisterAsync(taskId = entity.id, job = job, scope = workerScope)
+            semaphore.release()
+            slotFreedCounter.update { it + 1 }
+            wakeChannel?.trySend(Unit)
+        }
+        job.start()
+        return job
+    }
+
+    private suspend fun executeTask(
+        dao: TaskDao,
+        entity: TaskEntity,
+    ) {
+        try {
+            val inputData =
+                context(dao) {
+                    resolveInputData(entity = entity)
+                }
+            val result = taskExecutor.execute(entity = entity, inputData = inputData)
+            context(dao, clock) {
+                handleTaskResult(entity = entity, result = result)
+            }
+            wakeScheduler?.scheduleNextWake()
+        } catch (e: CancellationException) {
+            withContext(NonCancellable) {
+                settleInterruptedTask(dao = dao, taskId = entity.id)
+                runCatching { wakeScheduler?.scheduleNextWake() }
+            }
+            throw e
+        } catch (e: Exception) {
+            val failureResult =
+                TaskResult.Failure(
+                    outputData = taskDataOf("error" to (e.message ?: "Task execution failed")),
+                )
+            context(dao, clock) {
+                handleTaskResult(entity = entity, result = failureResult)
+            }
+            wakeScheduler?.scheduleNextWake()
+        }
+    }
+
+    private suspend fun settleInterruptedTask(
+        dao: TaskDao,
+        taskId: String,
+    ) {
+        val current = dao.getTask(id = taskId)
+        if (current != null && current.state != TaskState.CANCELLED) {
+            dao.resetInterruptedTask(id = taskId)
+        } else {
+            context(dao, clock) {
+                propagateCompletion(completedTaskId = taskId)
+            }
+        }
+    }
+
+    private suspend fun resolveOrSettleDependencies(
         entity: TaskEntity,
         deps: List<TaskDependencyEntity>,
         parentsById: Map<String, TaskEntity>,

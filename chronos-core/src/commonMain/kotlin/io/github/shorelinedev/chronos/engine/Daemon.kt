@@ -2,6 +2,7 @@ package io.github.shorelinedev.chronos.engine
 
 import io.github.shorelinedev.chronos.storage.ChronosDatabase
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlin.time.Clock
 
 /**
@@ -13,7 +14,8 @@ internal expect class Daemon(
     coroutineScope: CoroutineScope,
     coordinator: TaskCoordinator,
     db: ChronosDatabase,
-    clock: Clock = Clock.System
+    clock: Clock = Clock.System,
+    wakeChannel: Channel<Unit> = Channel(capacity = Channel.CONFLATED),
 ) {
     /**
      * Starts the daemon event loop and registers background wake triggers.

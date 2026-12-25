@@ -3,6 +3,7 @@ package io.github.shorelinedev.chronos.engine
 import io.github.shorelinedev.chronos.scheduler.IosWakeScheduler
 import io.github.shorelinedev.chronos.storage.ChronosDatabase
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
@@ -18,6 +19,7 @@ internal actual class Daemon actual constructor(
     private val coordinator: TaskCoordinator,
     private val db: ChronosDatabase,
     private val clock: Clock,
+    private val wakeChannel: Channel<Unit>,
 ) {
     private lateinit var scheduler: IosWakeScheduler
     private var onStopCallback: (() -> Unit)? = null
@@ -29,6 +31,7 @@ internal actual class Daemon actual constructor(
             coordinator = coordinator,
             clock = clock,
             onError = { error -> onError(error) },
+            wakeChannel = wakeChannel,
         )
 
     constructor(
@@ -39,11 +42,13 @@ internal actual class Daemon actual constructor(
         clock: Clock = Clock.System,
         onStop: (() -> Unit)? = null,
         onError: (Throwable) -> Unit = {},
+        wakeChannel: Channel<Unit> = Channel(capacity = Channel.CONFLATED),
     ) : this(
         coroutineScope = coroutineScope,
         coordinator = coordinator,
         db = db,
         clock = clock,
+        wakeChannel = wakeChannel,
     ) {
         this.scheduler = scheduler
         this.onStopCallback = onStop
