@@ -79,15 +79,19 @@ internal class ChronosEngine(
 
     override fun observeTask(id: String): Flow<TaskInfo?> = taskStore.observeTask(id = id)
 
-    override fun observeTasksByTag(tag: String): Flow<List<TaskInfo>> = taskStore.observeTasksByTag(tag = tag)
+    override fun observeTasksByTag(tag: String): Flow<List<TaskInfo>> =
+        taskStore.observeTasksByTag(tag = tag)
 
-    override fun observeTasksByName(name: String): Flow<List<TaskInfo>> = taskStore.observeTasksByName(name = name)
+    override fun observeTasksByName(name: String): Flow<List<TaskInfo>> =
+        taskStore.observeTasksByName(name = name)
 
     override suspend fun getTask(id: String): TaskInfo? = taskStore.getTask(id = id)
 
-    override suspend fun getTasksByTag(tag: String): List<TaskInfo> = taskStore.getTasksByTag(tag = tag)
+    override suspend fun getTasksByTag(tag: String): List<TaskInfo> =
+        taskStore.getTasksByTag(tag = tag)
 
-    override suspend fun getTasksByName(name: String): List<TaskInfo> = taskStore.getTasksByName(name = name)
+    override suspend fun getTasksByName(name: String): List<TaskInfo> =
+        taskStore.getTasksByName(name = name)
 
     override suspend fun pruneFinishedTasks(): Int = taskStore.pruneFinishedTasks()
 

@@ -33,7 +33,13 @@ internal suspend fun sweepChainRecovery() {
             val parents = deps.mapNotNull { dep -> tasksById[dep.parentTaskId]?.let { dep to it } }
             if (parents.size < deps.size) continue
 
-            if (evaluateAndUpdateChild(child = child, parents = parents, nowMs = nowMs, tasksById = tasksById)) {
+            if (evaluateAndUpdateChild(
+                    child = child,
+                    parents = parents,
+                    nowMs = nowMs,
+                    tasksById = tasksById
+                )
+            ) {
                 changed = true
             }
         }
@@ -58,8 +64,10 @@ internal suspend fun propagateCompletion(completedTaskId: String) {
         val childIds = outgoing.map { it.childTaskId }.distinct().filter { it !in visited }
         if (childIds.isEmpty()) continue
 
-        val childrenById = dao.getTasksByIdsChunked(ids = childIds).associateByTo(HashMap()) { it.id }
-        val allChildDeps = dao.getDependenciesForChildrenChunked(childIds = childIds).groupBy { it.childTaskId }
+        val childrenById =
+            dao.getTasksByIdsChunked(ids = childIds).associateByTo(HashMap()) { it.id }
+        val allChildDeps =
+            dao.getDependenciesForChildrenChunked(childIds = childIds).groupBy { it.childTaskId }
         val parentIds = allChildDeps.values.flatten().map { it.parentTaskId }.distinct()
         val parentsById = dao.getTasksByIdsChunked(ids = parentIds).associateBy { it.id }
 
@@ -68,10 +76,16 @@ internal suspend fun propagateCompletion(completedTaskId: String) {
             if (child.state in TERMINAL_STATES) continue
 
             val deps = allChildDeps[childId].orEmpty()
-            val parents = deps.mapNotNull { dep -> parentsById[dep.parentTaskId]?.let { dep to it } }
+            val parents =
+                deps.mapNotNull { dep -> parentsById[dep.parentTaskId]?.let { dep to it } }
             if (parents.size < deps.size) continue
 
-            val changed = evaluateAndUpdateChild(child = child, parents = parents, nowMs = nowMs, tasksById = childrenById)
+            val changed = evaluateAndUpdateChild(
+                child = child,
+                parents = parents,
+                nowMs = nowMs,
+                tasksById = childrenById
+            )
             if (changed && childrenById[childId]?.state in TERMINAL_STATES) {
                 visited.add(childId)
                 queue.addLast(childId)
@@ -88,6 +102,7 @@ private suspend fun evaluateAndUpdateChild(
     tasksById: MutableMap<String, TaskEntity>,
 ): Boolean {
     val hasCancelledParent = parents.any { (_, parent) -> parent.state == TaskState.CANCELLED }
+
     if (hasCancelledParent) {
         if (child.state == TaskState.ENQUEUED || child.state == TaskState.RETRYING) {
             dao.updateTaskState(id = child.id, state = TaskState.CANCELLED, finishedAt = nowMs)
@@ -100,8 +115,9 @@ private suspend fun evaluateAndUpdateChild(
     val hasBlockingFailure =
         parents.any { (dep, parent) ->
             parent.state == TaskState.FAILED &&
-                dep.chainFailurePolicy == DependentTaskPolicy.STOP_ON_FAILURE
+                    dep.chainFailurePolicy == DependentTaskPolicy.STOP_ON_FAILURE
         }
+
     if (hasBlockingFailure) {
         if (child.state == TaskState.ENQUEUED) {
             dao.updateTaskState(id = child.id, state = TaskState.FAILED, finishedAt = nowMs)
@@ -111,13 +127,16 @@ private suspend fun evaluateAndUpdateChild(
         return false
     }
 
-    val allParentsDone =
-        parents.all { (dep, parent) ->
+    val allParentsDone = parents.all { (dep, parent) ->
             parent.state == TaskState.SUCCEEDED ||
-                (parent.state == TaskState.FAILED && dep.chainFailurePolicy == DependentTaskPolicy.CONTINUE_ON_FAILURE)
+                    (parent.state == TaskState.FAILED && dep.chainFailurePolicy == DependentTaskPolicy.CONTINUE_ON_FAILURE)
         }
+
     if (allParentsDone && child.state == TaskState.ENQUEUED) {
-        val targetScheduledAt = nowMs + child.initialDelayMs
+
+        val readyAt = parents.maxOf { (_, parent) -> parent.finishedAt ?: nowMs }
+        val targetScheduledAt = readyAt + child.initialDelayMs
+
         if (child.initialDelayMs == 0L && child.scheduledAt > nowMs) {
             dao.updateScheduledAt(id = child.id, scheduledAt = nowMs)
             tasksById[child.id] = child.copy(scheduledAt = nowMs)
@@ -128,5 +147,6 @@ private suspend fun evaluateAndUpdateChild(
             return true
         }
     }
+
     return false
 }

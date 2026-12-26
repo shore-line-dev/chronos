@@ -10,7 +10,7 @@ import io.github.shorelinedev.chronos.task.request.TaskRequest
  * - Referential integrity (every edge endpoint references a known task node).
  * - Acyclicity (rejects self-loops and multi-node cycles via Kahn's topological sort algorithm).
  */
-public object DagValidator {
+internal object DagValidator {
     /**
      * Validates that [tasks] and [edges] form a well-formed Directed Acyclic Graph.
      *
@@ -19,7 +19,7 @@ public object DagValidator {
      * @throws IllegalArgumentException if duplicate task IDs exist or any edge references an unknown task ID.
      * @throws CyclicDependencyException if a self-loop or cycle is detected.
      */
-    public fun validate(
+    internal fun validate(
         tasks: List<TaskRequest>,
         edges: List<TaskDependencyEdge>,
     ) {
