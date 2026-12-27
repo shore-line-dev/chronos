@@ -15,7 +15,7 @@
 - **Self-Healing Recovery**: Resets orphaned `RUNNING` tasks on startup, propagates terminal chain states, and auto-prunes finished tasks older than `autoPruneFinishedAfter` (default 7 days) that have no active dependents.
 - **DAG Orchestration**: Fluent `TaskGraph` (`of`, `followedBy`, `merge`) and `buildTaskGraph { ... }` DSL with cycle detection, `STOP_ON_FAILURE` / `CONTINUE_ON_FAILURE`, and `InputMerger` (`Overwriting`, `ArrayCreating`).
 - **Unique Policies**: `KEEP`, `REPLACE`, `APPEND`, and `APPEND_OR_REPLACE` (for both single tasks and `TaskGraph`s).
-- **Foreground & Expedited Execution**: `TaskWorker.setForeground(ForegroundInfo)` promotes Android workers to `ChronosForegroundService`, and `OneTimeTaskRequest.Builder.setExpedited()` uses Android 12+ expedited `JobScheduler` jobs.
+- **Foreground & Expedited Execution**: `TaskWorker.setForeground(ForegroundInfo)` promotes Android workers to `ChronosForegroundService` and uses `BGContinuedProcessingTask` on iOS 26+. On Android, `OneTimeTaskRequest.Builder.setExpedited()` uses Android 12+ expedited `JobScheduler` jobs.
 - **Real Cancellation**: Cancelling by ID, tag, name, or `REPLACE` interrupts active worker coroutines and invokes `TaskWorker.onStopped(StopReason)`.
 - **Constraints & Backoff**: `NetworkType` (`NOT_REQUIRED`, `CONNECTED`, `UNMETERED`), `requiresCharging`, `requiresBatteryNotLow`, `requiresStorageNotLow`, `requiresDeviceIdle`, `TimeWindow`, and `LINEAR` / `EXPONENTIAL` backoff.
 
@@ -26,7 +26,7 @@
 | Subsystem | Android | iOS / Apple |
 |---|---|---|
 | **Persistence** | Room 3 KMP (`BundledSQLiteDriver`) | Room 3 KMP (`BundledSQLiteDriver`) |
-| **Execution** | `InProcessTaskExecutor` + `ChronosForegroundService` | `InProcessTaskExecutor` |
+| **Execution** | `InProcessTaskExecutor` + `ChronosForegroundService` | `InProcessTaskExecutor` + `BGContinuedProcessingTask` (iOS 26+) |
 | **OS Wake Trigger** | `JobScheduler` (`ChronosJobService`, persisted + expedited) | `BGTaskScheduler` (`BGAppRefreshTaskRequest` & `BGProcessingTaskRequest`) |
 | **Network Checker** | `ConnectivityManager` (`NET_CAPABILITY_VALIDATED`) | `nw_path_monitor` |
 | **Foreground Loop** | `DueTimeLoop` + `NetworkCallback` + power/battery/idle receivers | `DueTimeLoop` + `nw_path_monitor` + battery notification observer |
@@ -56,6 +56,7 @@ On iOS, declare `BGTaskSchedulerPermittedIdentifiers` in `Info.plist`:
 <array>
     <string>io.github.shorelinedev.chronos.bg_task</string>
     <string>io.github.shorelinedev.chronos.bg_processing</string>
+    <string>$(PRODUCT_BUNDLE_IDENTIFIER).chronos.*</string>
 </array>
 <key>UIBackgroundModes</key>
 <array>
@@ -63,6 +64,16 @@ On iOS, declare `BGTaskSchedulerPermittedIdentifiers` in `Info.plist`:
     <string>processing</string>
 </array>
 ```
+
+Copy the identifiers as shown. Xcode replaces `$(PRODUCT_BUNDLE_IDENTIFIER)` with your app's bundle ID. The wildcard entry is used by `setForeground`.
+
+### Foreground tasks on iOS
+
+- Requires iOS 26 or later.
+- Call `setForeground` only for work the user has just started, while the app is open.
+- The system shows the task's title and progress, and the user can cancel it.
+- The system can stop the task at any time.
+- Swiping the app away from the app switcher stops all running work.
 
 ---
 
@@ -81,3 +92,4 @@ Chronos.instance.enqueueTask("download-file", ExistingTaskPolicy.KEEP, request)
 ```
 
 For full usage including DAGs, `setForeground`, periodic work, and `TestChronos`, see the root [README.md](../README.md).
+
