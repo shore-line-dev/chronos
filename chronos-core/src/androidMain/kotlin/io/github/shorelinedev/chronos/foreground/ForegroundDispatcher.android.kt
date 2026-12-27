@@ -3,15 +3,14 @@ package io.github.shorelinedev.chronos.foreground
 import android.content.Intent
 import android.os.Build
 import io.github.shorelinedev.chronos.PlatformSupport
-import io.github.shorelinedev.chronos.worker.ForegroundDispatcher
 import io.github.shorelinedev.chronos.worker.ForegroundInfo
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-internal actual class PlatformForegroundDispatcher actual constructor(
+internal actual class ForegroundDispatcher actual constructor(
     support: PlatformSupport,
     onExpired: (Set<String>) -> Unit,
-) : ForegroundDispatcher {
+) {
     private val context = support.context.applicationContext
     private val mutex = Mutex()
 
@@ -19,7 +18,7 @@ internal actual class PlatformForegroundDispatcher actual constructor(
         ChronosForegroundService.onExpiredCallback = onExpired
     }
 
-    actual override suspend fun startForeground(
+    actual suspend fun startForeground(
         taskId: String,
         info: ForegroundInfo,
     ) {
@@ -53,7 +52,7 @@ internal actual class PlatformForegroundDispatcher actual constructor(
         }
     }
 
-    actual override suspend fun stopForeground(taskId: String) {
+    actual suspend fun stopForeground(taskId: String) {
         mutex.withLock {
             ChronosForegroundService.activeInfos.remove(taskId)
             if (ChronosForegroundService.activeInfos.isEmpty()) {

@@ -11,24 +11,3 @@ public data class ForegroundInfo(
     public val channelId: String = "chronos_foreground_work",
     public val channelName: String = "Background Tasks",
 )
-
-/**
- * Internal port for promoting/demoting an active task's foreground execution state.
- */
-internal interface ForegroundDispatcher {
-    suspend fun startForeground(
-        taskId: String,
-        info: ForegroundInfo,
-    )
-
-    suspend fun stopForeground(taskId: String)
-
-    object NoOp : ForegroundDispatcher {
-        override suspend fun startForeground(
-            taskId: String,
-            info: ForegroundInfo,
-        ) = Unit
-
-        override suspend fun stopForeground(taskId: String) = Unit
-    }
-}

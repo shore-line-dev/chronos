@@ -7,7 +7,7 @@ import io.github.shorelinedev.chronos.task.TaskResult
 import io.github.shorelinedev.chronos.task.model.TaskData
 import io.github.shorelinedev.chronos.task.model.taskDataOf
 import io.github.shorelinedev.chronos.task.model.toJson
-import io.github.shorelinedev.chronos.worker.ForegroundDispatcher
+import io.github.shorelinedev.chronos.foreground.ForegroundDispatcher
 import io.github.shorelinedev.chronos.worker.InternalChronosApi
 import io.github.shorelinedev.chronos.worker.StopReason
 import io.github.shorelinedev.chronos.worker.TaskStoppedException
@@ -37,14 +37,14 @@ import kotlin.time.TimeSource
 internal class InProcessTaskExecutor(
     private val updateTaskProgress: suspend (taskId: String, progressJson: String) -> Unit,
     private val registry: WorkerRegistry,
-    private val foregroundDispatcher: ForegroundDispatcher = ForegroundDispatcher.NoOp,
+    private val foregroundDispatcher: ForegroundDispatcher? = null,
     private val timeSource: TimeSource = TimeSource.Monotonic,
 ) : TaskExecutor {
 
     constructor(
         db: ChronosDatabase,
         registry: WorkerRegistry,
-        foregroundDispatcher: ForegroundDispatcher = ForegroundDispatcher.NoOp,
+        foregroundDispatcher: ForegroundDispatcher? = null,
     ) : this(
         updateTaskProgress = { taskId, progressJson ->
             db.taskDao().updateTaskProgress(id = taskId, progressJson = progressJson)
@@ -112,7 +112,7 @@ internal class InProcessTaskExecutor(
 
         @OptIn(InternalChronosApi::class)
         worker.setForegroundListener { info ->
-            foregroundDispatcher.startForeground(taskId = entity.id, info = info)
+            foregroundDispatcher?.startForeground(taskId = entity.id, info = info)
         }
 
         return try {
@@ -162,7 +162,7 @@ internal class InProcessTaskExecutor(
         } finally {
             trailingScope.cancel()
             withContext(NonCancellable) {
-                runCatching { foregroundDispatcher.stopForeground(taskId = entity.id) }
+                runCatching { foregroundDispatcher?.stopForeground(taskId = entity.id) }
             }
         }
     }

@@ -113,7 +113,7 @@ class SyncWorker(inputData: TaskData) : TaskWorker(inputData) {
     }
 
     override suspend fun onStopped(reason: StopReason) {
-        // Runs in NonCancellable context on CANCELLED or TIMEOUT
+        // Runs in NonCancellable context on CANCELLED, TIMEOUT, or EXPIRED
     }
 }
 ```

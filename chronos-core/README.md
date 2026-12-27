@@ -16,7 +16,7 @@
 - **DAG Orchestration**: Fluent `TaskGraph` (`of`, `followedBy`, `merge`) and `buildTaskGraph { ... }` DSL with cycle detection, `STOP_ON_FAILURE` / `CONTINUE_ON_FAILURE`, and `InputMerger` (`Overwriting`, `ArrayCreating`).
 - **Unique Policies**: `KEEP`, `REPLACE`, `APPEND`, and `APPEND_OR_REPLACE` (for both single tasks and `TaskGraph`s).
 - **Foreground & Expedited Execution**: `TaskWorker.setForeground(ForegroundInfo)` promotes Android workers to `ChronosForegroundService` and uses `BGContinuedProcessingTask` on iOS 26+. On Android, `OneTimeTaskRequest.Builder.setExpedited()` uses Android 12+ expedited `JobScheduler` jobs.
-- **Real Cancellation**: Cancelling by ID, tag, name, or `REPLACE` interrupts active worker coroutines and invokes `TaskWorker.onStopped(StopReason)`.
+- **Real Cancellation & OS Expiration**: Cancelling by ID, tag, name, or `REPLACE` interrupts active worker coroutines (`StopReason.CANCELLED`), while OS foreground time-limit expiration (`ChronosForegroundService.onTimeout` on Android 15+ and `BGContinuedProcessingTask` expiration on iOS) stops with `StopReason.EXPIRED` and requeues the task.
 - **Constraints & Backoff**: `NetworkType` (`NOT_REQUIRED`, `CONNECTED`, `UNMETERED`), `requiresCharging`, `requiresBatteryNotLow`, `requiresStorageNotLow`, `requiresDeviceIdle`, `TimeWindow`, and `LINEAR` / `EXPONENTIAL` backoff.
 
 ---

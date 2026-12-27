@@ -6,7 +6,7 @@ import io.github.shorelinedev.chronos.engine.ChronosEngine
 import io.github.shorelinedev.chronos.engine.Daemon
 import io.github.shorelinedev.chronos.engine.TaskCoordinator
 import io.github.shorelinedev.chronos.executor.InProcessTaskExecutor
-import io.github.shorelinedev.chronos.foreground.PlatformForegroundDispatcher
+import io.github.shorelinedev.chronos.foreground.ForegroundDispatcher
 import io.github.shorelinedev.chronos.scheduler.AndroidJobWakeScheduler
 import io.github.shorelinedev.chronos.scheduler.ChronosTaskCanceller
 import io.github.shorelinedev.chronos.scheduler.ChronosTaskEnqueuer
@@ -59,7 +59,7 @@ internal fun buildAndroidChronos(
             db = db,
             registry = registry,
             foregroundDispatcher =
-                PlatformForegroundDispatcher(
+                ForegroundDispatcher(
                     support = support,
                     onExpired = { expiredTaskIds ->
                         coroutineScope.launch {
