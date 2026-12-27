@@ -10,6 +10,7 @@ import android.net.Network
 import android.os.Build
 import android.os.PowerManager
 import io.github.shorelinedev.chronos.storage.ChronosDatabase
+import io.github.shorelinedev.chronos.worker.StopReason
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -74,6 +75,13 @@ internal actual class Daemon actual constructor(
 
     actual fun triggerWake() {
         dueTimeLoop.triggerWake()
+    }
+
+    actual suspend fun stopTask(
+        taskId: String,
+        reason: StopReason,
+    ) {
+        coordinator.stopTask(taskId = taskId, reason = reason)
     }
 
     @SuppressLint("MissingPermission")

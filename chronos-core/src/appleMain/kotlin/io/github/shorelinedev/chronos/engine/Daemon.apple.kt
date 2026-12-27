@@ -2,6 +2,7 @@ package io.github.shorelinedev.chronos.engine
 
 import io.github.shorelinedev.chronos.scheduler.IosWakeScheduler
 import io.github.shorelinedev.chronos.storage.ChronosDatabase
+import io.github.shorelinedev.chronos.worker.StopReason
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -91,5 +92,12 @@ internal actual class Daemon actual constructor(
 
     actual fun triggerWake() {
         dueTimeLoop.triggerWake()
+    }
+
+    actual suspend fun stopTask(
+        taskId: String,
+        reason: StopReason,
+    ) {
+        coordinator.stopTask(taskId = taskId, reason = reason)
     }
 }

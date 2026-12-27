@@ -1,5 +1,6 @@
 package io.github.shorelinedev.chronos.engine
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -58,9 +59,12 @@ internal class ActiveTaskRegistry {
         }
     }
 
-    suspend fun cancel(taskId: String) {
+    suspend fun cancel(
+        taskId: String,
+        cause: CancellationException? = null,
+    ) {
         val job = mutex.withLock { activeJobs[taskId] }
-        job?.cancel()
+        job?.cancel(cause)
     }
 
     suspend fun cancelAll() {

@@ -6,15 +6,18 @@ import io.github.shorelinedev.chronos.engine.ChronosEngine
 import io.github.shorelinedev.chronos.engine.Daemon
 import io.github.shorelinedev.chronos.engine.TaskCoordinator
 import io.github.shorelinedev.chronos.executor.InProcessTaskExecutor
+import io.github.shorelinedev.chronos.foreground.PlatformForegroundDispatcher
 import io.github.shorelinedev.chronos.scheduler.AndroidJobWakeScheduler
 import io.github.shorelinedev.chronos.scheduler.ChronosTaskCanceller
 import io.github.shorelinedev.chronos.scheduler.ChronosTaskEnqueuer
 import io.github.shorelinedev.chronos.storage.RoomTaskStore
 import io.github.shorelinedev.chronos.storage.createRoomDatabase
 import io.github.shorelinedev.chronos.worker.ChronosWorkers
+import io.github.shorelinedev.chronos.worker.StopReason
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 
 /**
@@ -50,11 +53,22 @@ internal fun buildAndroidChronos(
         Log.e("Chronos", "Background scheduling error", error)
     }
 
+    lateinit var daemon: Daemon
     val taskExecutor =
         InProcessTaskExecutor(
             db = db,
             registry = registry,
-            foregroundDispatcher = AndroidForegroundDispatcher(context = appContext),
+            foregroundDispatcher =
+                PlatformForegroundDispatcher(
+                    support = support,
+                    onExpired = { expiredTaskIds ->
+                        coroutineScope.launch {
+                            expiredTaskIds.forEach { taskId ->
+                                daemon.stopTask(taskId = taskId, reason = StopReason.EXPIRED)
+                            }
+                        }
+                    },
+                ),
         )
 
     val wakeChannel = Channel<Unit>(capacity = Channel.CONFLATED)
@@ -71,7 +85,7 @@ internal fun buildAndroidChronos(
             wakeChannel = wakeChannel,
         )
 
-    val daemon =
+    daemon =
         Daemon(
             coroutineScope = coroutineScope,
             coordinator = coordinator,

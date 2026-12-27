@@ -261,6 +261,7 @@ internal interface TaskDao {
         UPDATE tasks
         SET progressDataJson = :progressJson
         WHERE id = :id
+          AND state = 'RUNNING'
         """,
     )
     suspend fun updateTaskProgress(

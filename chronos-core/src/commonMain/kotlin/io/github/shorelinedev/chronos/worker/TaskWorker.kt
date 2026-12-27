@@ -17,7 +17,12 @@ public annotation class InternalChronosApi
 public enum class StopReason {
     CANCELLED,
     TIMEOUT,
+    EXPIRED,
 }
+
+internal class TaskStoppedException(
+    val reason: StopReason,
+) : kotlinx.coroutines.CancellationException("Task stopped: $reason")
 
 /**
  * Base class for background work executed by Chronos.
@@ -34,7 +39,8 @@ public abstract class TaskWorker(public val inputData: TaskData = taskDataOf()) 
     public abstract suspend fun doWork(): TaskResult
 
     /**
-     * Cleanup hook invoked inside a `NonCancellable` context when stopped due to [StopReason.CANCELLED] or [StopReason.TIMEOUT].
+     * Cleanup hook invoked inside a `NonCancellable` context when stopped due to
+     * [StopReason.CANCELLED], [StopReason.TIMEOUT], or [StopReason.EXPIRED].
      */
     public open suspend fun onStopped(reason: StopReason) {}
 

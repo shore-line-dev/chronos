@@ -1,4 +1,4 @@
-package io.github.shorelinedev.chronos
+package io.github.shorelinedev.chronos.foreground
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -9,10 +9,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
-import io.github.shorelinedev.chronos.worker.ForegroundDispatcher
 import io.github.shorelinedev.chronos.worker.ForegroundInfo
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -41,6 +38,7 @@ public class ChronosForegroundService : Service() {
     }
 
     internal fun promote(info: ForegroundInfo) {
+
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel =
@@ -54,10 +52,10 @@ public class ChronosForegroundService : Service() {
 
         val builder =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                Notification.Builder(this, info.channelId)
+                Notification.Builder(this@ChronosForegroundService, info.channelId)
             } else {
                 @Suppress("DEPRECATION")
-                Notification.Builder(this)
+                Notification.Builder(this@ChronosForegroundService)
             }
 
         val notification =
@@ -80,11 +78,21 @@ public class ChronosForegroundService : Service() {
     }
 
     internal fun stopForegroundCompat() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-        } else {
-            @Suppress("DEPRECATION")
-            stopForeground(true)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+    }
+
+    override fun onTimeout(
+        startId: Int,
+        fgsType: Int,
+    ) {
+        val expired = activeInfos.keys.toSet()
+        activeInfos.clear()
+        stopForegroundCompat()
+        hasStartedForeground = false
+        pendingStart = false
+        stopSelf(startId)
+        if (expired.isNotEmpty()) {
+            onExpiredCallback?.invoke(expired)
         }
     }
 
@@ -108,6 +116,9 @@ public class ChronosForegroundService : Service() {
 
         @Volatile
         var pendingStart: Boolean = false
+
+        @Volatile
+        var onExpiredCallback: ((Set<String>) -> Unit)? = null
     }
 
     override fun onCreate() {
@@ -122,55 +133,5 @@ public class ChronosForegroundService : Service() {
             pendingStart = false
         }
         super.onDestroy()
-    }
-}
-
-internal class AndroidForegroundDispatcher(
-    private val context: Context,
-) : ForegroundDispatcher {
-    private val mutex = Mutex()
-
-    override suspend fun startForeground(
-        taskId: String,
-        info: ForegroundInfo,
-    ) {
-        mutex.withLock {
-            ChronosForegroundService.activeInfos[taskId] = info
-            ChronosForegroundService.lastInfo = info
-            val service = ChronosForegroundService.runningInstance
-            if (service != null && ChronosForegroundService.hasStartedForeground) {
-                service.promote(info = info)
-                return@withLock
-            }
-            if (!ChronosForegroundService.pendingStart) {
-                ChronosForegroundService.pendingStart = true
-                val intent = Intent(context, ChronosForegroundService::class.java)
-                val started =
-                    runCatching {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                            context.startForegroundService(intent)
-                        } else {
-                            context.startService(intent)
-                        }
-                    }
-                if (started.isFailure) {
-                    ChronosForegroundService.pendingStart = false
-                }
-            }
-        }
-    }
-
-    override suspend fun stopForeground(taskId: String) {
-        mutex.withLock {
-            ChronosForegroundService.activeInfos.remove(taskId)
-            if (ChronosForegroundService.activeInfos.isEmpty()) {
-                val service = ChronosForegroundService.runningInstance
-                if (service != null && ChronosForegroundService.hasStartedForeground) {
-                    service.stopForegroundCompat()
-                    ChronosForegroundService.hasStartedForeground = false
-                    service.stopSelf()
-                }
-            }
-        }
     }
 }

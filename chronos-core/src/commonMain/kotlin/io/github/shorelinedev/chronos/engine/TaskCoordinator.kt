@@ -12,6 +12,7 @@ import io.github.shorelinedev.chronos.task.TaskResult
 import io.github.shorelinedev.chronos.task.TaskState
 import io.github.shorelinedev.chronos.task.model.taskDataOf
 import io.github.shorelinedev.chronos.task.policy.DependentTaskPolicy
+import io.github.shorelinedev.chronos.worker.StopReason
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -77,7 +78,27 @@ internal class TaskCoordinator(
     }
 
     suspend fun cancelRunningTask(id: String) {
-        activeTasks.cancel(taskId = id)
+        activeTasks.cancel(
+            taskId = id,
+            cause =
+                io.github.shorelinedev.chronos.worker.TaskStoppedException(
+                    reason = StopReason.CANCELLED,
+                ),
+        )
+    }
+
+    suspend fun stopTask(
+        taskId: String,
+        reason: StopReason,
+    ) {
+        if (reason == StopReason.CANCELLED) {
+            val nowMs = clock.now().toEpochMilliseconds()
+            db.taskDao().cancelTaskIfActive(id = taskId, finishedAt = nowMs)
+        }
+        activeTasks.cancel(
+            taskId = taskId,
+            cause = io.github.shorelinedev.chronos.worker.TaskStoppedException(reason = reason),
+        )
     }
 
     suspend fun cancelAllRunningTasks() {

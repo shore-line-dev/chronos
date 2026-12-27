@@ -28,6 +28,7 @@ import io.github.shorelinedev.chronos.task.policy.ExistingTaskPolicy
 import io.github.shorelinedev.chronos.task.request.OneTimeTaskRequest
 import io.github.shorelinedev.chronos.task.request.PeriodicTaskRequest
 import io.github.shorelinedev.chronos.testing.FakeClock
+import io.github.shorelinedev.chronos.worker.StopReason
 import io.github.shorelinedev.chronos.worker.TaskWorker
 import io.github.shorelinedev.chronos.worker.WorkerRegistry
 import kotlinx.coroutines.CompletableDeferred
@@ -707,6 +708,107 @@ class RealEngineRoomTest {
                 assertEquals(TaskState.SUCCEEDED, db.taskDao().getTask(req.id)?.state)
             } finally {
                 wakeRelease.complete(Unit)
+                scope.cancel()
+                db.close()
+            }
+        }
+
+    @Test
+    fun updateTaskProgressOnlyUpdatesRunningTasks() =
+        runBlocking {
+            val db = createInMemoryDb()
+            val dao = db.taskDao()
+            try {
+                val req = OneTimeTaskRequest.Builder(FastRoomWorker::class).build()
+                dao.insertTask(req.toEntity(scheduledAt = 1_000L))
+
+                // Task is ENQUEUED, so updateTaskProgress must not modify progressDataJson.
+                dao.updateTaskProgress(id = req.id, progressJson = """{"step":1}""")
+                assertEquals("{}", dao.getTask(req.id)?.progressDataJson)
+
+                // Claim task to transition it to RUNNING, then updateTaskProgress succeeds.
+                val claimed =
+                    dao.tryClaimDueTask(
+                        id = req.id,
+                        running = TaskState.RUNNING,
+                        claimable = listOf(TaskState.ENQUEUED),
+                        nowMs = 1_000L,
+                    )
+                assertEquals(1, claimed)
+
+                dao.updateTaskProgress(id = req.id, progressJson = """{"step":1}""")
+                assertEquals("""{"step":1}""", dao.getTask(req.id)?.progressDataJson)
+            } finally {
+                db.close()
+            }
+        }
+
+    @Test
+    fun stopTaskExpiredRequeuesWithoutIncrementingAttemptAndSchedulesWake() =
+        runBlocking {
+            val db = createInMemoryDb()
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val stoppedReason = CompletableDeferred<StopReason>()
+            var wakeScheduledCount = 0
+
+            val registry =
+                WorkerRegistry().apply {
+                    register(BlockingGateWorker::class.qualifiedName!!) { input ->
+                        object : TaskWorker(input) {
+                            override suspend fun doWork(): TaskResult {
+                                started.complete(Unit)
+                                release.await()
+                                return TaskResult.Success()
+                            }
+
+                            override suspend fun onStopped(reason: StopReason) {
+                                stoppedReason.complete(reason)
+                            }
+                        }
+                    }
+                }
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val coordinator =
+                TaskCoordinator(
+                    db = db,
+                    taskExecutor = InProcessTaskExecutor(db = db, registry = registry),
+                    constraintProvider = ConstraintVerifier { true },
+                    clock = FakeClock(1_000L),
+                    wakeScheduler =
+                        object : WakeScheduler {
+                            override suspend fun scheduleNextWake() {
+                                wakeScheduledCount++
+                            }
+
+                            override fun cancelWake() {}
+                        },
+                    workerScope = scope,
+                )
+            try {
+                val req = OneTimeTaskRequest.Builder(BlockingGateWorker::class).build()
+                db.taskDao().insertTask(req.toEntity(scheduledAt = 1_000L))
+
+                val dispatched = coordinator.dispatchPendingTasks()
+                assertEquals(1, dispatched)
+                withTimeout(timeout = 2_000.milliseconds) { started.await() }
+
+                val wakeBeforeExpire = wakeScheduledCount
+                coordinator.stopTask(taskId = req.id, reason = StopReason.EXPIRED)
+
+                assertEquals(StopReason.EXPIRED, withTimeout(timeout = 2_000.milliseconds) { stoppedReason.await() })
+
+                withTimeout(timeout = 2_000.milliseconds) {
+                    while (db.taskDao().getTask(req.id)?.state != TaskState.ENQUEUED) {
+                        delay(10.milliseconds)
+                    }
+                }
+                val task = db.taskDao().getTask(req.id)!!
+                assertEquals(TaskState.ENQUEUED, task.state)
+                assertEquals(0, task.runAttemptCount)
+                assertTrue(wakeScheduledCount > wakeBeforeExpire)
+            } finally {
+                release.complete(Unit)
                 scope.cancel()
                 db.close()
             }
