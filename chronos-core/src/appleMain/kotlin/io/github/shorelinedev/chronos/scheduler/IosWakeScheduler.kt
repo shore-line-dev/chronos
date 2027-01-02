@@ -4,6 +4,8 @@ import io.github.shorelinedev.chronos.storage.ChronosDatabase
 import io.github.shorelinedev.chronos.storage.WakeTaskCandidate
 import io.github.shorelinedev.chronos.task.TaskState
 import io.github.shorelinedev.chronos.task.constraints.NetworkType
+import io.github.shorelinedev.chronos.worker.StopReason
+import io.github.shorelinedev.chronos.worker.TaskStoppedException
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCObjectVar
@@ -27,6 +29,7 @@ import platform.Foundation.NSError
 import platform.Foundation.dateWithTimeIntervalSinceNow
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * Apple/iOS [WakeScheduler] implementation backed by `BGTaskScheduler`.
@@ -37,15 +40,17 @@ internal class IosWakeScheduler(
     private val onWake: suspend () -> Unit,
     private val clock: Clock = Clock.System,
 ) : WakeScheduler {
+
     fun register() {
         if (!hasBundle()) return
 
-        val refreshPermitted = isIdentifierPermitted(BG_TASK_ID)
-        val processingPermitted = isIdentifierPermitted(BG_PROCESSING_TASK_ID)
+        val refreshPermitted = isIdentifierPermitted(identifier = BG_TASK_ID)
+        val processingPermitted = isIdentifierPermitted(identifier = BG_PROCESSING_TASK_ID)
+
         if (!refreshPermitted && !processingPermitted) {
             println(
                 "Chronos: $BG_TASK_ID is not listed under BGTaskSchedulerPermittedIdentifiers in Info.plist; " +
-                    "background wakes are disabled.",
+                        "background wakes are disabled.",
             )
             return
         }
@@ -91,32 +96,33 @@ internal class IosWakeScheduler(
         }
 
         val now = clock.now()
-        val nowMs = now.toEpochMilliseconds()
         val sorted = candidates.sortedBy { it.effectiveWakeAtMs(now) }
         val earliest = sorted.first()
-        val fastCandidate =
+
+        val target =
             if (earliest.hasConstraints()) {
-                sorted.firstOrNull { !it.hasConstraints() }
+                sorted.firstOrNull { !it.hasConstraints() } ?: earliest
             } else {
-                null
+                earliest
             }
-        val target = fastCandidate ?: earliest
 
-        val dueInMs = target.effectiveWakeAtMs(now) - nowMs
-        val delaySec = if (dueInMs > 0) dueInMs / 1000.0 else RETRY_WAKE_SEC
 
-        val useProcessing =
-            isIdentifierPermitted(BG_PROCESSING_TASK_ID) &&
-                (earliest.requiresCharging || earliest.networkType != NetworkType.NOT_REQUIRED)
-        if (useProcessing) {
+        val refreshPermitted = isIdentifierPermitted(identifier = BG_TASK_ID)
+        val needsProcessing =
+            earliest.requiresCharging || earliest.networkType != NetworkType.NOT_REQUIRED
+
+        if (isIdentifierPermitted(identifier = BG_PROCESSING_TASK_ID) && (needsProcessing || !refreshPermitted)) {
             submitProcessing(
-                delaySec = delaySec,
+                delaySec = delaySecFor(candidate = earliest, now = now),
                 requiresExternalPower = earliest.requiresCharging,
                 requiresNetwork = earliest.networkType != NetworkType.NOT_REQUIRED,
             )
+        } else {
+            BGTaskScheduler.sharedScheduler.cancelTaskRequestWithIdentifier(identifier = BG_PROCESSING_TASK_ID)
         }
-        if (isIdentifierPermitted(BG_TASK_ID)) {
-            submitAppRefresh(delaySec = delaySec)
+
+        if (refreshPermitted) {
+            submitAppRefresh(delaySec = delaySecFor(candidate = target, now = now))
         }
     }
 
@@ -159,7 +165,7 @@ internal class IosWakeScheduler(
             if (!submitted) {
                 println(
                     "Chronos: failed to submit background wake for $identifier " +
-                        "(code ${error.value?.code}): ${error.value?.localizedDescription}",
+                            "(code ${error.value?.code}): ${error.value?.localizedDescription}",
                 )
             }
         }
@@ -186,7 +192,11 @@ internal class IosWakeScheduler(
                     }
                 }
             }
-        task.expirationHandler = { job.cancel() }
+
+        task.expirationHandler = {
+            job.cancel(cause = TaskStoppedException(reason = StopReason.EXPIRED))
+        }
+
         job.invokeOnCompletion { cause ->
             task.setTaskCompletedWithSuccess(cause == null && succeeded)
         }
@@ -194,10 +204,10 @@ internal class IosWakeScheduler(
 
     private fun WakeTaskCandidate.hasConstraints(): Boolean =
         networkType != NetworkType.NOT_REQUIRED ||
-            requiresCharging ||
-            requiresBatteryNotLow ||
-            requiresStorageNotLow ||
-            requiresDeviceIdle
+                requiresCharging ||
+                requiresBatteryNotLow ||
+                requiresStorageNotLow ||
+                requiresDeviceIdle
 
     private fun hasBundle() = NSBundle.mainBundle.bundleIdentifier != null
 
@@ -205,6 +215,11 @@ internal class IosWakeScheduler(
         val permitted =
             NSBundle.mainBundle.objectForInfoDictionaryKey(key = "BGTaskSchedulerPermittedIdentifiers") as? List<*>
         return permitted?.contains(identifier) == true
+    }
+
+    private fun delaySecFor(candidate: WakeTaskCandidate, now: Instant): Double {
+        val dueInMs = candidate.effectiveWakeAtMs(now) - now.toEpochMilliseconds()
+        return if (dueInMs > 0) dueInMs / 1000.0 else RETRY_WAKE_SEC
     }
 
     companion object {

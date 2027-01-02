@@ -136,7 +136,9 @@ internal class TaskCoordinator(
             }
             activeTasks.awaitAll()
         } catch (e: CancellationException) {
-            trackedJobs.forEach { it.cancel() }
+
+            trackedJobs.forEach { it.cancel(cause = e) }
+
             withContext(NonCancellable) {
                 trackedJobs.forEach { runCatching { it.join() } }
             }
@@ -328,16 +330,6 @@ internal class TaskCoordinator(
         }
         return true
     }
-
-    internal fun computeBackoffDelay(
-        entity: TaskEntity,
-        attempt: Int,
-    ): Long =
-        entity.backoffPolicy.calculateDelay(
-            initialDelayMs = entity.backoffDelayMs,
-            attempt = attempt,
-        )
-
     private companion object {
         val DUE_STATES = listOf(TaskState.ENQUEUED, TaskState.RETRYING)
         const val DEFAULT_AUTO_PRUNE_MS = 7L * 24L * 60L * 60L * 1000L
